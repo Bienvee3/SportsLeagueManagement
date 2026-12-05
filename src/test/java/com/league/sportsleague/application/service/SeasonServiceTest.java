@@ -392,6 +392,23 @@ class SeasonServiceTest {
         assertEquals("2026/2027", results.get(0).name());
     }
 
+    @Test
+    @DisplayName("findPageByLeague maps one page and rejects a sort field outside the whitelist")
+    void findPageByLeagueMapsAndValidatesSort() {
+        org.mockito.ArgumentCaptor<org.springframework.data.domain.Pageable> captor =
+                org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        when(seasonRepository.findByLeagueId(eq(league.getId()), captor.capture())).thenReturn(
+                new org.springframework.data.domain.PageImpl<>(List.of(season),
+                        org.springframework.data.domain.PageRequest.of(0, 5), 1));
+
+        var page = seasonService.findPageByLeague(league.getId(), 0, 5, "yearEnd,desc");
+
+        assertEquals("2026/2027", page.content().get(0).name());
+        assertEquals("yearEnd: DESC", captor.getValue().getSort().toString());
+        assertThrows(IllegalArgumentException.class,
+                () -> seasonService.findPageByLeague(league.getId(), 0, 5, "league"));
+    }
+
     // ── generateSchedule ──────────────────────────────────────────────────────
 
     @Test

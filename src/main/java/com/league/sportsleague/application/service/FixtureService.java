@@ -1,5 +1,9 @@
 package com.league.sportsleague.application.service;
 
+import java.util.Set;
+import org.springframework.data.domain.Pageable;
+import com.league.sportsleague.application.dto.PageResponse;
+import com.league.sportsleague.application.dto.PageQuery;
 import com.league.sportsleague.domain.exception.BusinessRuleViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.league.sportsleague.application.dto.CorrectResultRequest;
@@ -218,11 +222,13 @@ public class FixtureService {
                 .toList();
     }
 
+    private static final Set<String> FIXTURE_SORT_FIELDS = Set.of("scheduledTime", "homeScore", "awayScore");
+
+    /** One page of the finished fixtures of a season; sort field whitelisted ({@link PageQuery}). */
     @Transactional(readOnly = true)
-    public List<FixtureResponse> findBySeasonWithTeams(UUID seasonId) {
-        return fixtureRepository.findFinishedBySeasonWithTeams(seasonId).stream()
-                .map(FixtureResponse::from)
-                .toList();
+    public PageResponse<FixtureResponse> findFinishedPage(UUID seasonId, Integer page, Integer size, String sort) {
+        Pageable pageable = PageQuery.of(page, size, sort, FIXTURE_SORT_FIELDS, "scheduledTime");
+        return PageResponse.of(fixtureRepository.findFinishedBySeasonWithTeams(seasonId, pageable), FixtureResponse::from);
     }
 
     @Transactional(readOnly = true)

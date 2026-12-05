@@ -1,5 +1,7 @@
 package com.league.sportsleague.infrastructure.persistence;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import com.league.sportsleague.domain.model.Fixture;
 import com.league.sportsleague.domain.model.enums.FixtureStatus;
 import com.league.sportsleague.domain.repository.FixtureRepository;
@@ -55,6 +57,23 @@ public interface JpaFixtureRepository extends JpaRepository<Fixture, UUID>, Fixt
      * Satisfies the FixtureRepository domain contract.
      * Delegates to the JOIN FETCH query always passing FINISHED as the status.
      */
+    @Query(value = "SELECT f FROM Fixture f " +
+                   "JOIN FETCH f.homeTeam " +
+                   "JOIN FETCH f.awayTeam " +
+                   "WHERE f.round.season.id = :seasonId " +
+                   "AND f.status = :status",
+           countQuery = "SELECT COUNT(f) FROM Fixture f " +
+                        "WHERE f.round.season.id = :seasonId AND f.status = :status")
+    Page<Fixture> pageBySeasonIdAndStatusWithTeams(
+            @Param("seasonId") UUID seasonId,
+            @Param("status") FixtureStatus status,
+            Pageable pageable);
+
+    @Override
+    default Page<Fixture> findFinishedBySeasonWithTeams(UUID seasonId, Pageable pageable) {
+        return pageBySeasonIdAndStatusWithTeams(seasonId, FixtureStatus.FINISHED, pageable);
+    }
+
     @Override
     default List<Fixture> findFinishedBySeasonWithTeams(UUID seasonId) {
         return findBySeasonIdAndStatusWithTeams(seasonId, FixtureStatus.FINISHED);

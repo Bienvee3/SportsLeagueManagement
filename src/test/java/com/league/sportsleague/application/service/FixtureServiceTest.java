@@ -666,18 +666,28 @@ class FixtureServiceTest {
         assertEquals("FINISHED", results.get(0).status());
     }
 
-    // ── findBySeasonWithTeams ─────────────────────────────────────────────────
+    @Test
+    @DisplayName("findFinishedPage maps the finished fixtures of one page and sorts through a whitelisted field")
+    void findFinishedPageMapsAndSorts() {
+        fixture.recordResult(new Score(1, 1));
+        org.mockito.ArgumentCaptor<org.springframework.data.domain.Pageable> captor =
+                org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        when(fixtureRepository.findFinishedBySeasonWithTeams(eq(season.getId()), captor.capture()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(fixture),
+                        org.springframework.data.domain.PageRequest.of(0, 5), 1));
+
+        var page = fixtureService.findFinishedPage(season.getId(), 0, 5, "homeScore,desc");
+
+        assertEquals(1, page.content().size());
+        assertEquals("FINISHED", page.content().get(0).status());
+        assertEquals(1, page.totalElements());
+        assertEquals("homeScore: DESC", captor.getValue().getSort().toString());
+    }
 
     @Test
-    @DisplayName("findBySeasonWithTeams returns list of FixtureResponse for finished fixtures")
-    void findBySeasonWithTeamsReturnsResponses() {
-        fixture.recordResult(new Score(1, 1));
-        when(fixtureRepository.findFinishedBySeasonWithTeams(season.getId()))
-                .thenReturn(List.of(fixture));
-
-        List<FixtureResponse> results = fixtureService.findBySeasonWithTeams(season.getId());
-
-        assertEquals(1, results.size());
-        assertEquals("FINISHED", results.get(0).status());
+    @DisplayName("findFinishedPage rejects an unknown sort field before touching the repository")
+    void findFinishedPageRejectsUnknownSort() {
+        assertThrows(IllegalArgumentException.class, () -> fixtureService.findFinishedPage(season.getId(), 0, 5, "id"));
+        verifyNoInteractions(fixtureRepository);
     }
 }

@@ -1,5 +1,7 @@
 package com.league.sportsleague.domain.repository;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import com.league.sportsleague.domain.model.Fixture;
 
 import java.time.Instant;
@@ -28,6 +30,9 @@ public interface FixtureRepository {
      * eagerly loaded via JOIN FETCH to prevent N+1 queries.
      */
     List<Fixture> findFinishedBySeasonWithTeams(UUID seasonId);
+
+    /** One page of the FINISHED fixtures of a season, teams fetched by JOIN FETCH (a to-one fetch, safe with paging). */
+    Page<Fixture> findFinishedBySeasonWithTeams(UUID seasonId, Pageable pageable);
 
     /**
      * Returns the SCHEDULED fixtures whose kick-off time is before {@code cutoff}, oldest first, with

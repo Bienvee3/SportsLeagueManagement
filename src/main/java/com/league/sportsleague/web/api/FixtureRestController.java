@@ -1,5 +1,6 @@
 package com.league.sportsleague.web.api;
 
+import com.league.sportsleague.application.dto.PageResponse;
 import com.league.sportsleague.application.dto.CorrectResultRequest;
 import com.league.sportsleague.application.dto.FixtureResponse;
 import com.league.sportsleague.application.dto.MatchSheetResponse;
@@ -54,9 +55,12 @@ public class FixtureRestController {
     }
 
     @GetMapping("/by-season/{seasonId}")
-    @Operation(summary = "List fixtures by season")
-    public List<FixtureResponse> bySeason(@PathVariable UUID seasonId) {
-        return fixtureService.findBySeasonWithTeams(seasonId);
+    @Operation(summary = "List the finished fixtures of a season, paged: page (from 0), size (1-100, default 20), sort=scheduledTime|homeScore|awayScore[,asc|desc]")
+    public PageResponse<FixtureResponse> bySeason(@PathVariable UUID seasonId,
+                                                  @RequestParam(required = false) Integer page,
+                                                  @RequestParam(required = false) Integer size,
+                                                  @RequestParam(required = false) String sort) {
+        return fixtureService.findFinishedPage(seasonId, page, size, sort);
     }
 
     @PostMapping("/{id}/kick-off")

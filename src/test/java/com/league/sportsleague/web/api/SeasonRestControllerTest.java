@@ -49,10 +49,13 @@ class SeasonRestControllerTest {
     @WithMockUser(roles = "VIEWER")
     @DisplayName("GET /api/leagues/{id}/seasons returns 200 with list")
     void listByLeague() throws Exception {
-        when(seasonService.findByLeague(LEAGUE_ID)).thenReturn(List.of(sample()));
-        mockMvc.perform(get("/api/leagues/{leagueId}/seasons", LEAGUE_ID))
+        when(seasonService.findPageByLeague(LEAGUE_ID, 0, 10, "name,desc"))
+                .thenReturn(new com.league.sportsleague.application.dto.PageResponse<>(List.of(sample()), 0, 10, 1, 1));
+        mockMvc.perform(get("/api/leagues/{leagueId}/seasons", LEAGUE_ID)
+                        .param("page", "0").param("size", "10").param("sort", "name,desc"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].name").value("2026/2027"));
+                .andExpect(jsonPath("$.content[0].name").value("2026/2027"))
+                .andExpect(jsonPath("$.totalPages").value(1));
     }
 
     @Test

@@ -85,9 +85,12 @@ class FixtureRestControllerTest {
     @WithMockUser(roles = "VIEWER")
     @DisplayName("GET /api/fixtures/by-season/{seasonId} returns 200")
     void bySeason() throws Exception {
-        when(fixtureService.findBySeasonWithTeams(SEASON_ID)).thenReturn(List.of(sample()));
+        when(fixtureService.findFinishedPage(SEASON_ID, null, null, null))
+                .thenReturn(new com.league.sportsleague.application.dto.PageResponse<>(List.of(sample()), 0, 20, 1, 1));
         mockMvc.perform(get("/api/fixtures/by-season/{seasonId}", SEASON_ID))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].homeTeamName").value("Home FC"))
+                .andExpect(jsonPath("$.size").value(20));
     }
 
     @Test

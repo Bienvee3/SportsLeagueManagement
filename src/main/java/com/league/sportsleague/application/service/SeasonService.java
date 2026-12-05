@@ -1,5 +1,9 @@
 package com.league.sportsleague.application.service;
 
+import java.util.Set;
+import org.springframework.data.domain.Pageable;
+import com.league.sportsleague.application.dto.PageResponse;
+import com.league.sportsleague.application.dto.PageQuery;
 import com.league.sportsleague.domain.exception.BusinessRuleViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.league.sportsleague.application.dto.CreateSeasonRequest;
@@ -237,6 +241,15 @@ public class SeasonService {
         return seasonRepository.findById(id)
                 .map(SeasonResponse::from)
                 .orElseThrow(() -> new EntityNotFoundException("Season", id));
+    }
+
+    private static final Set<String> SEASON_SORT_FIELDS = Set.of("name", "yearStart", "yearEnd", "status");
+
+    /** One page of the seasons of a league; sort field whitelisted ({@link PageQuery}). */
+    @Transactional(readOnly = true)
+    public PageResponse<SeasonResponse> findPageByLeague(UUID leagueId, Integer page, Integer size, String sort) {
+        Pageable pageable = PageQuery.of(page, size, sort, SEASON_SORT_FIELDS, "yearStart");
+        return PageResponse.of(seasonRepository.findByLeagueId(leagueId, pageable), SeasonResponse::from);
     }
 
     @Transactional(readOnly = true)

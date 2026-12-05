@@ -402,6 +402,27 @@ class RepositorySliceTest {
         }
 
         @Test
+        @DisplayName("the paged finished-fixtures query counts all rows, pages them and sorts by the requested field")
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void finishedFixturesArePagedAndSorted() {
+            org.springframework.data.domain.Page<Fixture> first = fixtureRepository.findFinishedBySeasonWithTeams(SEASON_ID,
+                    org.springframework.data.domain.PageRequest.of(0, 1,
+                            org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "scheduledTime")));
+            org.springframework.data.domain.Page<Fixture> second = fixtureRepository.findFinishedBySeasonWithTeams(SEASON_ID,
+                    org.springframework.data.domain.PageRequest.of(1, 1,
+                            org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "scheduledTime")));
+
+            assertEquals(2, first.getTotalElements());
+            assertEquals(2, first.getTotalPages());
+            assertEquals(1, first.getContent().size());
+            assertEquals(1, second.getContent().size());
+            assertNotEquals(first.getContent().get(0).getId(), second.getContent().get(0).getId());
+            assertFalse(first.getContent().get(0).getScheduledTime().isBefore(second.getContent().get(0).getScheduledTime()),
+                    "descending by scheduledTime: the first page holds the later match");
+            assertNotNull(first.getContent().get(0).getHomeTeam().getName(), "teams are fetched by the query");
+        }
+
+        @Test
         @DisplayName("findFinishedBySeasonWithTeams returns 2 FINISHED fixtures with teams loaded")
         @Transactional(propagation = Propagation.NOT_SUPPORTED)
         void findFinishedBySeasonWithTeamsLoadsTeamsEagerly() {

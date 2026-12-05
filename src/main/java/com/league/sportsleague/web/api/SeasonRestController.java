@@ -1,5 +1,6 @@
 package com.league.sportsleague.web.api;
 
+import com.league.sportsleague.application.dto.PageResponse;
 import com.league.sportsleague.application.dto.AddFixtureRequest;
 import com.league.sportsleague.application.dto.CreateSeasonRequest;
 import com.league.sportsleague.application.dto.PlayerStatsResponse;
@@ -43,9 +44,12 @@ public class SeasonRestController {
     }
 
     @GetMapping
-    @Operation(summary = "List seasons for a league")
-    public List<SeasonResponse> listByLeague(@PathVariable UUID leagueId) {
-        return seasonService.findByLeague(leagueId);
+    @Operation(summary = "List seasons of a league, paged: page (from 0), size (1-100, default 20), sort=name|yearStart|yearEnd|status[,asc|desc]")
+    public PageResponse<SeasonResponse> listByLeague(@PathVariable UUID leagueId,
+                                                     @RequestParam(required = false) Integer page,
+                                                     @RequestParam(required = false) Integer size,
+                                                     @RequestParam(required = false) String sort) {
+        return seasonService.findPageByLeague(leagueId, page, size, sort);
     }
 
     @GetMapping("/{id}")
