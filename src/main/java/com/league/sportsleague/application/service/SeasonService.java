@@ -159,6 +159,49 @@ public class SeasonService {
         return round.getId();
     }
 
+    /** Edits name and years of the season (not allowed once it is COMPLETED). */
+    @PreAuthorize("hasRole('ADMIN')")
+    public void updateSeason(UUID id, CreateSeasonRequest request) {
+        Season season = requireSeason(id);
+        season.edit(request.name(), request.yearStart(), request.yearEnd());
+        seasonRepository.save(season);
+    }
+
+    /** Edits name and dates of a round; the number stays, the season must not be completed. */
+    @PreAuthorize("hasRole('ADMIN')")
+    public void updateRound(UUID seasonId, UUID roundId, String name, LocalDate startDate, LocalDate endDate) {
+        Season season = requireSeason(seasonId);
+        requireOpen(season);
+        requireRound(season, roundId).edit(name, startDate, endDate);
+        seasonRepository.save(season);
+    }
+
+    /**
+     * Changes the teams and the kick-off of a SCHEDULED match. The same checks as {@link #addFixture}: both teams
+     * CONFIRMED in the season and neither already playing another match of the round (the match itself is ignored).
+     */
+    @PreAuthorize("hasRole('ADMIN')")
+    public void updateFixture(UUID seasonId, UUID roundId, UUID fixtureId,
+                              UUID homeTeamId, UUID awayTeamId, Instant scheduledTime) {
+        Season season = requireSeason(seasonId);
+        requireOpen(season);
+        Round round = requireRound(season, roundId);
+        Fixture fixture = round.getFixtures().stream()
+                .filter(f -> f.getId().equals(fixtureId))
+                .findFirst()
+                .orElseThrow(() -> new EntityNotFoundException("Fixture", fixtureId));
+        Team home = requireConfirmedTeam(season, homeTeamId);
+        Team away = requireConfirmedTeam(season, awayTeamId);
+        boolean busy = round.getFixtures().stream().filter(f -> f != fixture).anyMatch(f ->
+                f.getHomeTeam().getId().equals(home.getId()) || f.getAwayTeam().getId().equals(home.getId())
+                || f.getHomeTeam().getId().equals(away.getId()) || f.getAwayTeam().getId().equals(away.getId()));
+        if (busy) {
+            throw new BusinessRuleViolationException("A selected team already plays in " + round.getName() + ".");
+        }
+        fixture.edit(home, away, scheduledTime);
+        seasonRepository.save(season);
+    }
+
     /** Adds one match to a round; both teams must be CONFIRMED in the season and free in that round. */
     @PreAuthorize("hasRole('ADMIN')")
     public void addFixture(UUID seasonId, UUID roundId, UUID homeTeamId, UUID awayTeamId, Instant scheduledTime) {
@@ -304,7 +347,7 @@ public class SeasonService {
 
     private void requireOpen(Season season) {
         if (season.getStatus() == SeasonStatus.COMPLETED) {
-            throw new IllegalStateException("The season is completed; rounds and matches can no longer be added.");
+            throw new IllegalStateException("The season is completed; rounds and matches can no longer be added or changed.");
         }
     }
 

@@ -86,6 +86,21 @@ public class Season {
         }
     }
 
+    /** Changes the descriptive data. Same rules as creation; a completed season is history and stays as it is. */
+    public void edit(String name, int yearStart, int yearEnd) {
+        if (this.status == SeasonStatus.COMPLETED) {
+            throw new InvalidStateTransitionException("Season", status.name(), "edit");
+        }
+        Objects.requireNonNull(name, "Season name must not be null");
+        if (name.isBlank()) throw new IllegalArgumentException("Season name must not be blank");
+        if (yearStart >= yearEnd)
+            throw new IllegalArgumentException(
+                "yearStart (%d) must be less than yearEnd (%d)".formatted(yearStart, yearEnd));
+        this.name = name;
+        this.yearStart = yearStart;
+        this.yearEnd = yearEnd;
+    }
+
     // Domain State Transitions
     public void activate() {
         if (this.status != SeasonStatus.UPCOMING) {

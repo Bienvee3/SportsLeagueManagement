@@ -1,5 +1,7 @@
 package com.league.sportsleague.web.api;
 
+import org.springframework.web.bind.annotation.PutMapping;
+import com.league.sportsleague.application.dto.UpdateRoundRequest;
 import com.league.sportsleague.application.dto.PageResponse;
 import com.league.sportsleague.application.dto.AddFixtureRequest;
 import com.league.sportsleague.application.dto.CreateSeasonRequest;
@@ -144,6 +146,40 @@ public class SeasonRestController {
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{roundId}").buildAndExpand(roundId).toUri();
         return ResponseEntity.created(location).build();
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Edit name and years of a season; a completed season cannot be edited (ADMIN)")
+    public ResponseEntity<Void> update(@PathVariable UUID leagueId,
+                                       @PathVariable UUID id,
+                                       @Valid @RequestBody CreateSeasonRequest request) {
+        seasonService.updateSeason(id, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/rounds/{roundId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Edit name and dates of a round; the number is not editable (ADMIN)")
+    public ResponseEntity<Void> updateRound(@PathVariable UUID leagueId,
+                                            @PathVariable UUID id,
+                                            @PathVariable UUID roundId,
+                                            @Valid @RequestBody UpdateRoundRequest request) {
+        seasonService.updateRound(id, roundId, request.name(), request.startDate(), request.endDate());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/rounds/{roundId}/fixtures/{fixtureId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Change the teams and kick-off of a SCHEDULED match (ADMIN); 409 once it has started")
+    public ResponseEntity<Void> updateFixture(@PathVariable UUID leagueId,
+                                              @PathVariable UUID id,
+                                              @PathVariable UUID roundId,
+                                              @PathVariable UUID fixtureId,
+                                              @Valid @RequestBody AddFixtureRequest request) {
+        seasonService.updateFixture(id, roundId, fixtureId,
+                request.homeTeamId(), request.awayTeamId(), request.scheduledTime());
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{id}/rounds/{roundId}")

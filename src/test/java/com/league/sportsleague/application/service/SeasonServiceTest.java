@@ -409,6 +409,123 @@ class SeasonServiceTest {
                 () -> seasonService.findPageByLeague(league.getId(), 0, 5, "league"));
     }
 
+    // ── edit season / round / match ───────────────────────────────────────────
+
+    @Test
+    @DisplayName("updateSeason edits the data of the season and saves it")
+    void updateSeasonEditsAndSaves() {
+        when(seasonRepository.findById(season.getId())).thenReturn(Optional.of(season));
+
+        seasonService.updateSeason(season.getId(), new CreateSeasonRequest("2027/2028", 2027, 2028));
+
+        assertEquals("2027/2028", season.getName());
+        assertEquals(2028, season.getYearEnd());
+        verify(seasonRepository).save(season);
+    }
+
+    @Test
+    @DisplayName("updateSeason refuses a completed season and saves nothing")
+    void updateSeasonRefusesCompleted() {
+        season.activate();
+        season.complete();
+        when(seasonRepository.findById(season.getId())).thenReturn(Optional.of(season));
+
+        assertThrows(InvalidStateTransitionException.class, () -> seasonService.updateSeason(
+                season.getId(), new CreateSeasonRequest("X", 2026, 2027)));
+        verify(seasonRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("updateRound edits name and dates of a round of the season")
+    void updateRoundEdits() {
+        Round round = new Round(season, 1, "Round 1", null, null, null);
+        season.addRound(round);
+        when(seasonRepository.findById(season.getId())).thenReturn(Optional.of(season));
+
+        seasonService.updateRound(season.getId(), round.getId(), "Opening day",
+                LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 3));
+
+        assertEquals("Opening day", round.getName());
+        assertEquals(LocalDate.of(2026, 8, 3), round.getEndDate());
+        verify(seasonRepository).save(season);
+    }
+
+    @Test
+    @DisplayName("updateRound throws EntityNotFoundException for a round of another season")
+    void updateRoundUnknownRound() {
+        when(seasonRepository.findById(season.getId())).thenReturn(Optional.of(season));
+
+        assertThrows(EntityNotFoundException.class, () -> seasonService.updateRound(
+                season.getId(), UUID.randomUUID(), "X", null, null));
+    }
+
+    @Test
+    @DisplayName("updateFixture changes teams and kick-off, checking confirmed teams like addFixture does")
+    void updateFixtureChangesTeamsAndTime() {
+        Team a = confirmedTeam("AAA"); Team b = confirmedTeam("BBB"); Team c = confirmedTeam("CCC");
+        Round round = new Round(season, 1, "Round 1", null, null, null);
+        season.addRound(round);
+        Fixture fixture = new Fixture(round, a, b, Instant.parse("2026-12-01T18:00:00Z"));
+        round.addFixture(fixture);
+        when(seasonRepository.findById(season.getId())).thenReturn(Optional.of(season));
+
+        seasonService.updateFixture(season.getId(), round.getId(), fixture.getId(), a.getId(), c.getId(),
+                Instant.parse("2026-12-02T19:00:00Z"));
+
+        assertSame(c, fixture.getAwayTeam());
+        assertEquals(Instant.parse("2026-12-02T19:00:00Z"), fixture.getScheduledTime());
+        verify(seasonRepository).save(season);
+    }
+
+    @Test
+    @DisplayName("updateFixture may keep the same teams (changing only the time) without clashing with itself")
+    void updateFixtureKeepingTeamsIsNotBusy() {
+        Team a = confirmedTeam("AAA"); Team b = confirmedTeam("BBB");
+        Round round = new Round(season, 1, "Round 1", null, null, null);
+        season.addRound(round);
+        Fixture fixture = new Fixture(round, a, b, Instant.parse("2026-12-01T18:00:00Z"));
+        round.addFixture(fixture);
+        when(seasonRepository.findById(season.getId())).thenReturn(Optional.of(season));
+
+        seasonService.updateFixture(season.getId(), round.getId(), fixture.getId(), a.getId(), b.getId(),
+                Instant.parse("2026-12-03T10:00:00Z"));
+
+        assertEquals(Instant.parse("2026-12-03T10:00:00Z"), fixture.getScheduledTime());
+    }
+
+    @Test
+    @DisplayName("updateFixture rejects a team that already plays another match of the round")
+    void updateFixtureRejectsBusyTeam() {
+        Team a = confirmedTeam("AAA"); Team b = confirmedTeam("BBB"); Team c = confirmedTeam("CCC"); Team d = confirmedTeam("DDD");
+        Round round = new Round(season, 1, "Round 1", null, null, null);
+        season.addRound(round);
+        Fixture target = new Fixture(round, a, b, Instant.now());
+        round.addFixture(target);
+        round.addFixture(new Fixture(round, c, d, Instant.now()));
+        when(seasonRepository.findById(season.getId())).thenReturn(Optional.of(season));
+
+        assertThrows(com.league.sportsleague.domain.exception.BusinessRuleViolationException.class,
+                () -> seasonService.updateFixture(season.getId(), round.getId(), target.getId(),
+                        a.getId(), c.getId(), Instant.now()));
+        assertSame(b, target.getAwayTeam(), "nothing changed");
+        verify(seasonRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("updateFixture rejects a team not registered in the season")
+    void updateFixtureRejectsUnregisteredTeam() {
+        Team a = confirmedTeam("AAA"); Team b = confirmedTeam("BBB");
+        Team outsider = new Team("Out", "OUT", "S", "C", 2000);
+        Round round = new Round(season, 1, "Round 1", null, null, null);
+        season.addRound(round);
+        Fixture fixture = new Fixture(round, a, b, Instant.now());
+        round.addFixture(fixture);
+        when(seasonRepository.findById(season.getId())).thenReturn(Optional.of(season));
+
+        assertThrows(IllegalArgumentException.class, () -> seasonService.updateFixture(
+                season.getId(), round.getId(), fixture.getId(), a.getId(), outsider.getId(), Instant.now()));
+    }
+
     // ── generateSchedule ──────────────────────────────────────────────────────
 
     @Test

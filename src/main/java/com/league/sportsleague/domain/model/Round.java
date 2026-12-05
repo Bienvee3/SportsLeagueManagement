@@ -121,6 +121,17 @@ public class Round {
         return f.isFinished() || f.getStatus() == FixtureStatus.CANCELLED;
     }
 
+    /** Changes name and dates; the number is not editable (it orders the calendar, see {@link #renumber}). */
+    public void edit(String name, LocalDate startDate, LocalDate endDate) {
+        if (name == null || name.isBlank())
+            throw new IllegalArgumentException("Round name must not be blank");
+        if (startDate != null && endDate != null && endDate.isBefore(startDate))
+            throw new IllegalArgumentException(
+                "The end date (%s) must not be before the start date (%s)".formatted(endDate, startDate));
+        this.name = name.trim();
+        updateSchedule(startDate, endDate);
+    }
+
     public void updateSchedule(LocalDate startDate, LocalDate endDate) {
         this.startDate = startDate;
         this.endDate = endDate;

@@ -26,6 +26,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -235,5 +236,90 @@ class SeasonRestControllerTest {
     void anonymousIsUnauthorized() throws Exception {
         mockMvc.perform(get("/api/leagues/{leagueId}/seasons", LEAGUE_ID))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("PUT /api/leagues/{id}/seasons/{sid} returns 204 for ADMIN and 403 for OFFICIAL")
+    void updateSeason() throws Exception {
+        var body = new CreateSeasonRequest("2027/2028", 2027, 2028);
+        mockMvc.perform(put("/api/leagues/{leagueId}/seasons/{id}", LEAGUE_ID, SEASON_ID).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isNoContent());
+        org.mockito.Mockito.verify(seasonService).updateSeason(SEASON_ID, body);
+    }
+
+    @Test
+    @WithMockUser(roles = "OFFICIAL")
+    @DisplayName("PUT /api/leagues/{id}/seasons/{sid} is forbidden for OFFICIAL")
+    void updateSeasonForbiddenForOfficial() throws Exception {
+        mockMvc.perform(put("/api/leagues/{leagueId}/seasons/{id}", LEAGUE_ID, SEASON_ID).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateSeasonRequest("X", 2026, 2027))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("PUT season of a completed season answers 409")
+    void updateCompletedSeasonConflicts() throws Exception {
+        org.mockito.Mockito.doThrow(new com.league.sportsleague.domain.exception.InvalidStateTransitionException(
+                        "Season", "COMPLETED", "edit"))
+                .when(seasonService).updateSeason(any(), any());
+        mockMvc.perform(put("/api/leagues/{leagueId}/seasons/{id}", LEAGUE_ID, SEASON_ID).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateSeasonRequest("X", 2026, 2027))))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("PUT round returns 204, and 400 when the name is blank")
+    void updateRound() throws Exception {
+        UUID roundId = UUID.randomUUID();
+        var ok = new com.league.sportsleague.application.dto.UpdateRoundRequest(
+                "Opening day", java.time.LocalDate.of(2026, 8, 1), null);
+        mockMvc.perform(put("/api/leagues/{leagueId}/seasons/{id}/rounds/{roundId}", LEAGUE_ID, SEASON_ID, roundId).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(ok)))
+                .andExpect(status().isNoContent());
+        org.mockito.Mockito.verify(seasonService).updateRound(SEASON_ID, roundId, "Opening day",
+                java.time.LocalDate.of(2026, 8, 1), null);
+
+        mockMvc.perform(put("/api/leagues/{leagueId}/seasons/{id}/rounds/{roundId}", LEAGUE_ID, SEASON_ID, roundId).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\" \"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("PUT match returns 204; a busy team answers 422 and a started match 409")
+    void updateFixture() throws Exception {
+        UUID roundId = UUID.randomUUID(), fixtureId = UUID.randomUUID();
+        var body = new com.league.sportsleague.application.dto.AddFixtureRequest(
+                UUID.randomUUID(), UUID.randomUUID(), java.time.Instant.parse("2026-12-01T18:00:00Z"));
+        String url = "/api/leagues/{leagueId}/seasons/{id}/rounds/{roundId}/fixtures/{fixtureId}";
+        mockMvc.perform(put(url, LEAGUE_ID, SEASON_ID, roundId, fixtureId).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isNoContent());
+
+        org.mockito.Mockito.doThrow(new com.league.sportsleague.domain.exception.BusinessRuleViolationException(
+                        "A selected team already plays in Round 1."))
+                .when(seasonService).updateFixture(any(), any(), any(), any(), any(), any());
+        mockMvc.perform(put(url, LEAGUE_ID, SEASON_ID, roundId, fixtureId).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isUnprocessableContent());
+
+        org.mockito.Mockito.doThrow(new com.league.sportsleague.domain.exception.InvalidStateTransitionException(
+                        "Fixture", "FINISHED", "edit"))
+                .when(seasonService).updateFixture(any(), any(), any(), any(), any(), any());
+        mockMvc.perform(put(url, LEAGUE_ID, SEASON_ID, roundId, fixtureId).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isConflict());
     }
 }

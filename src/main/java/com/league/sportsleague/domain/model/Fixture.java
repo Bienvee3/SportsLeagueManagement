@@ -108,6 +108,34 @@ public class Fixture {
     // Domain Business Methods
 
     /**
+     * Changes the teams and the kick-off of a match nobody has started. The kick-off may always change while the
+     * match is SCHEDULED; the teams only while no lineup is filed, because a lineup belongs to a team.
+     *
+     * @throws InvalidStateTransitionException if the match is not SCHEDULED
+     * @throws BusinessRuleViolationException  if the teams change while a lineup exists
+     * @throws DuplicateTeamException          if both teams are the same
+     */
+    public void edit(Team home, Team away, Instant scheduledTime) {
+        if (this.status != FixtureStatus.SCHEDULED) {
+            throw new InvalidStateTransitionException("Fixture", status.name(), "edit");
+        }
+        Objects.requireNonNull(home, "Home team must not be null");
+        Objects.requireNonNull(away, "Away team must not be null");
+        Objects.requireNonNull(scheduledTime, "Scheduled time must not be null");
+        if (home.equals(away)) {
+            throw new DuplicateTeamException(home.getShortCode().value(), "both home and away in the same fixture");
+        }
+        boolean teamsChange = !home.equals(this.homeTeam) || !away.equals(this.awayTeam);
+        if (teamsChange && !lineupEntries.isEmpty()) {
+            throw new BusinessRuleViolationException(
+                    "The teams cannot change while a lineup is filed: withdraw the lineups first");
+        }
+        this.homeTeam = home;
+        this.awayTeam = away;
+        this.scheduledTime = scheduledTime;
+    }
+
+    /**
      * Starts the match. Fixture must be SCHEDULED. The score starts at 0-0; a fixture that already
      * carries a score synced from earlier goal events keeps it.
      */
