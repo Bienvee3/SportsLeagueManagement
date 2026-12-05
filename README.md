@@ -29,12 +29,7 @@ $$\text{League} \longrightarrow \text{Season} \longrightarrow \text{Round} \long
 ### Advanced Requirements
 
 1. **Round-Robin Fixture Generation**: Home/away balance algorithm with no team playing twice in the same round.
-2. **Dynamic Standings with Tie-Breaks**: the table is always derived from the finished fixtures (never stored) and ordered by a fixed cascade (`StandingsCalculator`):
-   - Total Points
-   - Overall Goal Difference
-   - Goals Scored
-   - Head-to-Head Points (between the two teams compared)
-   - Head-to-Head Goal Difference (between the two teams compared)
+2. **Dynamic Standings with Configurable Tie-Breaks**: the table is always derived from the finished fixtures (never stored). Points come first; teams level on points are separated by the league's own ordered list of criteria (`TieBreak`, stored per league, V12): goal difference, goals scored, wins, head-to-head points, head-to-head goal difference. The default order is goal difference, goals scored, head-to-head points, head-to-head goal difference. An administrator changes it on the league page (`PUT /api/leagues/{id}/tie-breaks`); because nothing is stored, a result corrected weeks later is recomputed with the same order.
 3. **Audited Result Corrections**: Retroactive score correction recalculating affected standings with an immutable audit trail (`ResultAudit`).
 4. **AI Match Reports**: Bilingual (English & Croatian) fact-strict match chronicles generated via Ports & Adapters architecture.
 
@@ -204,7 +199,41 @@ never fire the same job twice). Cron expressions and the grace period are in `ap
 
 ---
 
+## ✅ Requirements map
+
+| Area | Where it is | Evidence |
+|---|---|---|
+| Layered web app, constructor injection, Thymeleaf screens with validation and PRG | `web/view`, `application/service`, `templates/` | `docs/ARCHITECTURE.md`; full CRUD for leagues, teams, seasons, rounds and matches (edit forms included) |
+| Spring Security, three roles, BCrypt, CSRF, method security | `infrastructure/security`, `@PreAuthorize` on controllers **and** services | `SecurityAccessTest`, `ServiceAuthorizationTest` |
+| PostgreSQL + Flyway, pool justified | `db/migration` V1–V12, `application.yml` | pool paragraph above; `-Pintegration` runs on Testcontainers |
+| Hibernate relations, lazy loading, N+1 fixed and measured | `domain/model`, `JpaFixtureRepository` | `docs/performance.md` (19 statements to 1) |
+| REST with DTOs, ProblemDetail, paging and sorting | `web/api`, `PageQuery` | `/swagger-ui`; 200/201/204/400/403/404/409/422/429/503 |
+| Tests and coverage | `src/test` | `docs/jacoco/README.md` (service layer above 95 %) |
+| i18n EN/HR including validation messages, dates and numbers | `i18n/*.properties`, `DisplayFormats` | `ValidationMessagesTest`, language switch persists in a cookie |
+| AI match report, EN/HR, verified against the data | `domain/ai`, `infrastructure/ai` | `docs/adr/003-ai-integration.md`, `docs/ai-evaluation.md` (12 live cases), `docs/ai-usage.md` |
+| Scheduled jobs | `infrastructure/scheduling` | Quartz on a JDBC store (V11) |
+| Docker, CI, public deployment | `Dockerfile`, `docker-compose.yml`, `.github/workflows/ci.yml`, `render.yaml` | live URL above |
+
+## Known limitations
+
+* **AI quota:** the free Gemini tier allows 20 requests per day per model; when it is used up, generating or translating a chronicle answers 503, and a missing translation falls back to the original language with a note. The in-memory limiter (`app.ai.max-calls-per-hour`) is per instance and resets on restart.
+* **AI facts:** the validator checks scorelines, leaked notes and length, not adjectives or motives; see `docs/ai-evaluation.md`.
+* **Head-to-head with three or more tied teams** is applied pairwise, which is not always transitive; it matches the usual two-team case.
+* **Paging** covers the lists that can grow (teams, leagues, seasons of a league, finished matches of a season); rounds, squads and the matches of one round are bounded by the model and returned whole.
+* **Free hosting:** cold starts of a minute or more; the database suspends when idle.
+* **Not covered by tests:** the real HTTP call to Gemini, and most of the Thymeleaf controllers line by line (slice tests plus manual browser checks).
+
+## Next steps
+
+* Re-run the AI evaluation after any change of model or prompt and keep the table in `docs/ai-evaluation.md` current.
+* A distributed rate limiter for the AI calls if the application runs on more than one instance.
+* Transitive head-to-head mini-league for groups of three or more tied teams.
+
 ## 📖 Architecture Decision Records (ADRs)
 
 * [ADR 001: Relational Persistence Model with PostgreSQL, Spring Data JPA, and Flyway](docs/adr/001-persistence-model.md)
+* [ADR 002: Value objects as Java records with JPA attribute converters](docs/adr/002-value-objects.md)
+* [ADR 003: AI match chronicles behind a port, verified before they are shown](docs/adr/003-ai-integration.md)
+* [AI evaluation: 12 live cases](docs/ai-evaluation.md) · [AI usage while building the project](docs/ai-usage.md)
+* [Architecture overview](docs/ARCHITECTURE.md) · [Performance: N+1 before and after](docs/performance.md) · [Test coverage](docs/jacoco/README.md)
 * [Development Guidelines & Clean Code Standards](docs/development-guidelines.md)

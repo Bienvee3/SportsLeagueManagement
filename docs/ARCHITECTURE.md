@@ -38,8 +38,9 @@ Aggregate chain `League → Season → Round → Fixture → Team`, plus `Fixtur
   the score of a live match is the sum of its goal events; a finished score changes only through
   `correctResult`, which writes a `ResultAudit`.
 * `Round.advanceFromFixtures` derives the round status from its matches (used by the scheduler).
-* `StandingsCalculator` derives the table from finished fixtures every time: points, goal difference, goals for,
-  then head-to-head points and goal difference. A late correction therefore reorders the table with no extra code.
+* `StandingsCalculator` derives the table from finished fixtures every time: points first, then the league's own ordered
+  `TieBreak` list (goal difference, goals for, wins, head-to-head points, head-to-head goal difference; stored on the
+  league, V12). A late correction therefore reorders the table with the same order and no extra code.
 * Round-robin scheduling (circle method) gives every team one match per round with balanced home and away.
 
 ## 3. Application layer
@@ -76,9 +77,15 @@ statuses; `OverdueFixtureJob` hourly logs matches that should have started.
 Blueprint; secrets live only in the Render dashboard and **`SPRING_PROFILES_ACTIVE=prod` is mandatory** (without it the
 dev profile runs, without `Secure` cookies). GitHub Actions runs `mvnw verify` and the Testcontainers profile.
 
-## 8. Not implemented
+## 8. Errors and edits
 
-* Configurable tie-break order (it is fixed in `StandingsCalculator`).
-* Edit forms for Season, Round and Fixture (they can be created and deleted).
+REST errors are `ProblemDetail`: 400 malformed or invalid input (also unreadable bodies and ids that are not UUIDs), 403,
+404, 409 state conflict (`InvalidStateTransitionException`), **422 a rule of the sport or competition
+(`BusinessRuleViolationException`: lineup size, substitutions, shirt numbers, a team already playing in the round)**,
+429 AI quota, 503 AI provider. Seasons, rounds and scheduled matches can be edited (forms and `PUT`); a completed season
+and a match that has started are locked, and the teams of a match cannot change once a lineup is filed.
+
+## 9. Not implemented
+
 * Distributed rate limiting (the AI limiter is in memory, per instance).
 * The Figma prototype (student deliverable).
