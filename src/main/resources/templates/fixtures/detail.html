@@ -151,6 +151,9 @@
             <span sec:authorize="hasAnyRole('ADMIN','OFFICIAL')" th:text="#{fixtures.chronicle.hint}">Generated on demand by AI in the app language (switch it in the top bar).</span>
             <span sec:authorize="!hasAnyRole('ADMIN','OFFICIAL')" th:text="#{fixtures.chronicle.viewerHint}">No chronicle is available in this language yet.</span>
           </p>
+          <p id="chronicle-note" class="small text-warning mt-2 mb-0 d-none">
+            <i class="bi bi-translate me-1"></i><span th:text="#{fixtures.chronicle.fallbackNote}">Shown in its original language.</span>
+          </p>
         </div>
       </div>
 

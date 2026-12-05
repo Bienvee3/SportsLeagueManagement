@@ -30,8 +30,13 @@
     const showHint = () => { out.className = 'chronicle-text mb-0 text-secondary small'; out.innerHTML = hintHtml; };
     const showWorking = () => { out.className = 'chronicle-text mb-0 text-secondary'; out.textContent = document.body.dataset.msgGenerating; };
 
-    async function call(method, path) {
-      const res = await fetch(url + path + query, {
+    const otherLang = chronicleCard.dataset.chronicleLang === 'CROATIAN' ? 'ENGLISH' : 'CROATIAN';
+    const note = document.getElementById('chronicle-note');
+    let original = false;   // true when the shown text is the other-language original (no translation available)
+
+    async function call(method, path, lang) {
+      const q = lang ? '?lang=' + lang : query;
+      const res = await fetch(url + path + q, {
         method, credentials: 'same-origin', headers: {'X-CSRF-TOKEN': csrf}
       });
       if (res.status === 204) return null;            // nothing stored / nothing to translate
@@ -41,6 +46,7 @@
 
     async function guarded(task) {
       setBusy(true);
+      original = false;
       try {
         const text = await task();
         text === null ? showHint() : showText(text);
@@ -48,17 +54,34 @@
         out.className = 'chronicle-text mb-0 text-danger';
         out.textContent = document.body.dataset.msgChronicleError + ' (' + e.message + ')';
       } finally {
+        note.classList.toggle('d-none', !original);
         setBusy(false);
       }
     }
 
+    // The stored chronicle of the other language, read-only (no provider call): shown, with a note, when the
+    // translation is missing or failed, so the text never disappears just because the language changed.
+    async function originalText() {
+      const text = await call('GET', '', otherLang);
+      original = text !== null;
+      return text;
+    }
+
     // Page load: the stored chronicle (read-only GET, no provider call). ADMIN/OFFICIAL additionally
-    // translate a chronicle that only exists in the other language via the explicit translate action.
+    // translate a chronicle that only exists in the other language via the explicit translate action;
+    // if that fails (quota, timeout) or the user cannot translate, the original is shown instead.
     guarded(async () => {
       const stored = await call('GET', '');
-      if (stored !== null || !canWrite) return stored;
+      if (stored !== null) return stored;
+      if (!canWrite) return originalText();
       showWorking();
-      return call('POST', '/translate');
+      try {
+        return await call('POST', '/translate');
+      } catch (e) {
+        const text = await originalText();
+        if (text === null) throw e;
+        return text;
+      }
     });
 
     if (canWrite) {
