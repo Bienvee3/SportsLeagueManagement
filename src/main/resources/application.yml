@@ -23,7 +23,10 @@ spring:
         chat:
           model: gemini-3.5-flash
           temperature: 0.7
-          max-output-tokens: 2048
+          # The model "thinks" before answering and thinking tokens count against this limit. At 2048 the visible
+          # text was cut after ~50 words (live evaluation 2026-11-19); 8192 with minimal thinking gave 150-180 words.
+          max-output-tokens: 8192
+          thinking-level: MINIMAL
 
 springdoc:
   api-docs:
@@ -55,7 +58,7 @@ app:
       grace: PT3H               # report matches still SCHEDULED this long after their kick-off time
   # Limits for the Gemini client, see ChronicleAdapterConfig. Spring AI 2.0.2 has no property for them.
   ai:
-    timeout-ms: 60000           # per HTTP call; answers took 16-29 s in the live evaluation, 30 s cancelled some
+    timeout-ms: 90000           # per HTTP call; live answers took 5-87 s
     max-attempts: 1             # SDK-level attempts: 1, because ChronicleService already retries a rejected answer
                                 # and every extra HTTP attempt would also burn the free-tier daily quota
     max-calls-per-hour: 30      # cost guard on the shared API key (all users together); 0 disables it

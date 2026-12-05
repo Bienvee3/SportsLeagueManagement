@@ -48,7 +48,7 @@ describe the old match.
   while waiting for it, and nothing is deleted before the provider has answered.
 * `AiCallLimiter`: at most `app.ai.max-calls-per-hour` provider calls for the whole application, answering 429
   beyond it. Every attempt counts, including the retry of a rejected answer.
-* A custom `com.google.genai.Client` sets the HTTP timeout (60 s) and one SDK-level attempt, because Spring AI
+* A custom `com.google.genai.Client` sets the HTTP timeout (90 s) and one SDK-level attempt, because Spring AI
   2.0.2 has no property for either and the SDK default retried silently.
 
 ## Alternatives rejected
@@ -68,7 +68,11 @@ describe the old match.
 * One answer was a fragment of the model's own word counting (`to (143) 4-0. (144) NK (145) Lokomotiva…`), the
   same defect seen earlier in a stored chronicle; another had 54 words when 150-200 were requested. Both were
   caught by the validator, which is why verification exists.
-* Answers took 16 to 29 s; the original 30 s timeout cancelled one. The timeout is now 60 s.
+* Answers took 5 to 87 s; the original 30 s timeout cancelled some. The timeout is now 90 s.
+* **Most answers were cut after 40-60 words** with `max-output-tokens: 2048`: the model's thinking tokens count against
+  that limit, so the visible text was truncated (and sometimes its word counting leaked into the text). Raising the limit to
+  8192 and setting `thinking-level: MINIMAL` gave 151 and 180 words, both accepted at the first attempt. The validator
+  caught every truncated answer, so none was stored; but with the old setting the feature mostly failed with 503.
 * The free tier allows **20 requests per day per model**. A retry or an SDK-level retry spends one of them, which
   is why the SDK no longer retries. `app.ai.max-calls-per-hour` (30) is above that daily limit, so on a free key
   the provider's own 429 arrives first and is reported as 503.
