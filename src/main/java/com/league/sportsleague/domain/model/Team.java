@@ -1,5 +1,6 @@
 package com.league.sportsleague.domain.model;
 
+import com.league.sportsleague.domain.exception.BusinessRuleViolationException;
 import com.league.sportsleague.domain.valueobject.TeamCode;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -120,7 +121,7 @@ public class Team {
     private void requireOwnPlayer(Player player) {
         Objects.requireNonNull(player, "Player must not be null");
         if (!this.id.equals(player.getTeam().getId())) {
-            throw new IllegalArgumentException("Player does not belong to this team");
+            throw new BusinessRuleViolationException("Player does not belong to this team");
         }
     }
 
@@ -128,7 +129,7 @@ public class Team {
         for (Player other : players) {
             boolean samePlayer = except != null && other.getId().equals(except.getId());
             if (!samePlayer && other.isActive() && other.getShirtNumber() == shirtNumber) {
-                throw new IllegalArgumentException(
+                throw new BusinessRuleViolationException(
                         "Shirt number %d is already taken by %s".formatted(shirtNumber, other.getName()));
             }
         }

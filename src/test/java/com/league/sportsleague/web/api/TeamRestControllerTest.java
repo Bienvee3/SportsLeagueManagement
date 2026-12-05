@@ -193,11 +193,13 @@ class TeamRestControllerTest {
     @DisplayName("POST /api/teams/{id}/players returns 400 when the shirt number is taken")
     void addPlayerDuplicateNumber() throws Exception {
         when(teamService.addPlayer(any(), any()))
-                .thenThrow(new IllegalArgumentException("Shirt number 9 is already taken by Bruno Petkovic"));
+                .thenThrow(new com.league.sportsleague.domain.exception.BusinessRuleViolationException(
+                        "Shirt number 9 is already taken by Bruno Petkovic"));
         mockMvc.perform(post("/api/teams/{id}/players", ID).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new PlayerRequest("Other", 9, null))))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.title").value("Business Rule Violated"))
                 .andExpect(jsonPath("$.detail").value("Shirt number 9 is already taken by Bruno Petkovic"));
     }
 

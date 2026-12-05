@@ -1,5 +1,6 @@
 package com.league.sportsleague.application.service;
 
+import com.league.sportsleague.domain.exception.BusinessRuleViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.league.sportsleague.application.dto.CorrectResultRequest;
 import com.league.sportsleague.application.dto.FixtureResponse;
@@ -186,7 +187,7 @@ public class FixtureService {
                 SuspensionCalculator.suspendedFor(fixture, team, seasonFixtures(fixture));
         for (Player player : Stream.concat(starters.stream(), bench.stream()).toList()) {
             if (suspended.containsKey(player.getId())) {
-                throw new IllegalArgumentException("%s is suspended for this match".formatted(player.getName()));
+                throw new BusinessRuleViolationException("%s is suspended for this match".formatted(player.getName()));
             }
         }
         fixture.submitLineup(team, starters, bench, captain);
@@ -254,7 +255,7 @@ public class FixtureService {
     private Team requireFixtureTeam(Fixture fixture, UUID teamId) {
         if (fixture.getHomeTeam().getId().equals(teamId)) return fixture.getHomeTeam();
         if (fixture.getAwayTeam().getId().equals(teamId)) return fixture.getAwayTeam();
-        throw new IllegalArgumentException("Team does not play in this fixture");
+        throw new BusinessRuleViolationException("Team does not play in this fixture");
     }
 
     private List<Fixture> seasonFixtures(Fixture fixture) {

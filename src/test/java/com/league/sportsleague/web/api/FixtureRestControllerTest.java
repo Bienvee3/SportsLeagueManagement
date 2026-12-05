@@ -227,6 +227,22 @@ class FixtureRestControllerTest {
 
     @Test
     @WithMockUser(roles = "OFFICIAL")
+    @DisplayName("PUT /api/fixtures/{id}/lineups/{teamId} returns 422 when the lineup breaks a rule of the sport")
+    void submitLineupRuleViolation() throws Exception {
+        org.mockito.Mockito.doThrow(new com.league.sportsleague.domain.exception.BusinessRuleViolationException(
+                        "Exactly 11 starters are required, got 1"))
+                .when(fixtureService).submitLineup(any(), any(), any());
+        var request = new SubmitLineupRequest(List.of(UUID.randomUUID()), List.of(), null);
+        mockMvc.perform(put("/api/fixtures/{id}/lineups/{teamId}", FIXTURE_ID, HOME_TEAM_ID).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.title").value("Business Rule Violated"))
+                .andExpect(jsonPath("$.detail").value("Exactly 11 starters are required, got 1"));
+    }
+
+    @Test
+    @WithMockUser(roles = "OFFICIAL")
     @DisplayName("PUT /api/fixtures/{id}/lineups/{teamId} returns 400 when starters are empty")
     void submitLineupValidationFails() throws Exception {
         var request = new SubmitLineupRequest(List.of(), List.of(), null);

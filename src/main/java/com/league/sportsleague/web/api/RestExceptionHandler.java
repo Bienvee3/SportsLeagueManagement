@@ -66,6 +66,14 @@ public class RestExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(com.league.sportsleague.domain.exception.BusinessRuleViolationException.class)
+    ProblemDetail handleBusinessRule(com.league.sportsleague.domain.exception.BusinessRuleViolationException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+        problem.setType(URI.create("urn:sports-league:error:business-rule"));
+        problem.setTitle("Business Rule Violated");
+        return problem;
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());

@@ -1,5 +1,6 @@
 package com.league.sportsleague.domain;
 
+import com.league.sportsleague.domain.exception.BusinessRuleViolationException;
 import com.league.sportsleague.domain.model.LineupEntry;
 import com.league.sportsleague.domain.model.MatchEvent;
 import com.league.sportsleague.domain.model.Player;
@@ -71,23 +72,23 @@ public final class PitchTimeline {
 
     private void substitute(Player off, Player on, int minute, int substitutionsMade, LineupRules rules) {
         if (on == null) {
-            throw new IllegalArgumentException("A substitution needs the player coming on");
+            throw new BusinessRuleViolationException("A substitution needs the player coming on");
         }
         if (!onPitchSince.containsKey(off.getId())) {
-            throw new IllegalArgumentException("%s is not on the pitch at minute %d".formatted(off.getName(), minute));
+            throw new BusinessRuleViolationException("%s is not on the pitch at minute %d".formatted(off.getName(), minute));
         }
         if (onPitchSince.containsKey(on.getId())) {
-            throw new IllegalArgumentException("%s is already on the pitch at minute %d".formatted(on.getName(), minute));
+            throw new BusinessRuleViolationException("%s is already on the pitch at minute %d".formatted(on.getName(), minute));
         }
         if (sentOff.contains(on.getId())) {
-            throw new IllegalArgumentException("%s was sent off and cannot come on".formatted(on.getName()));
+            throw new BusinessRuleViolationException("%s was sent off and cannot come on".formatted(on.getName()));
         }
         if (!rules.reentryAllowed() && appeared.contains(on.getId())) {
-            throw new IllegalArgumentException(
+            throw new BusinessRuleViolationException(
                     "%s has already played in this match and cannot re-enter".formatted(on.getName()));
         }
         if (substitutionsMade >= rules.maxSubstitutions()) {
-            throw new IllegalArgumentException("Substitution limit reached (%d)".formatted(rules.maxSubstitutions()));
+            throw new BusinessRuleViolationException("Substitution limit reached (%d)".formatted(rules.maxSubstitutions()));
         }
         leave(off.getId(), minute);
         enter(on.getId(), minute);
@@ -95,7 +96,7 @@ public final class PitchTimeline {
 
     private void sendOff(Player player, int minute) {
         if (!sentOff.add(player.getId())) {
-            throw new IllegalArgumentException("%s has already been sent off".formatted(player.getName()));
+            throw new BusinessRuleViolationException("%s has already been sent off".formatted(player.getName()));
         }
         if (onPitchSince.containsKey(player.getId())) {
             leave(player.getId(), minute);

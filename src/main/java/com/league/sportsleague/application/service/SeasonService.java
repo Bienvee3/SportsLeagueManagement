@@ -1,5 +1,6 @@
 package com.league.sportsleague.application.service;
 
+import com.league.sportsleague.domain.exception.BusinessRuleViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.league.sportsleague.application.dto.CreateSeasonRequest;
 import com.league.sportsleague.application.dto.PlayerStatsResponse;
@@ -84,7 +85,7 @@ public class SeasonService {
                 .orElseThrow(() -> new EntityNotFoundException("Team", teamId));
         String leagueSport = season.getLeague().getSportType();
         if (!team.getSportType().equalsIgnoreCase(leagueSport)) {
-            throw new IllegalArgumentException(
+            throw new BusinessRuleViolationException(
                     "%s plays %s but this league is %s.".formatted(
                             team.getName(), team.getSportType(), leagueSport));
         }
@@ -169,7 +170,7 @@ public class SeasonService {
                 f.getHomeTeam().getId().equals(home.getId()) || f.getAwayTeam().getId().equals(home.getId())
                 || f.getHomeTeam().getId().equals(away.getId()) || f.getAwayTeam().getId().equals(away.getId()));
         if (busy) {
-            throw new IllegalArgumentException("A selected team already plays in " + round.getName() + ".");
+            throw new BusinessRuleViolationException("A selected team already plays in " + round.getName() + ".");
         }
         round.addFixture(new Fixture(round, home, away, scheduledTime));
         seasonRepository.save(season);

@@ -86,11 +86,11 @@ class FixtureLineupTest {
         void wrongStarterCountRejected() {
             List<Player> squad = createPlayers(home, 14);
 
-            IllegalArgumentException tooFew = assertThrows(IllegalArgumentException.class,
+            IllegalArgumentException tooFew = assertThrows(com.league.sportsleague.domain.exception.BusinessRuleViolationException.class,
                     () -> fixture.submitLineup(home, squad.subList(0, 10), squad.subList(10, 14), null));
             assertEquals("Exactly 11 starters are required, got 10", tooFew.getMessage());
 
-            IllegalArgumentException tooMany = assertThrows(IllegalArgumentException.class,
+            IllegalArgumentException tooMany = assertThrows(com.league.sportsleague.domain.exception.BusinessRuleViolationException.class,
                     () -> fixture.submitLineup(home, squad.subList(0, 12), squad.subList(12, 14), null));
             assertEquals("Exactly 11 starters are required, got 12", tooMany.getMessage());
         }

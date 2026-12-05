@@ -1,5 +1,6 @@
 package com.league.sportsleague.domain.model;
 
+import com.league.sportsleague.domain.exception.BusinessRuleViolationException;
 import com.league.sportsleague.domain.LineupRules;
 import com.league.sportsleague.domain.PitchTimeline;
 import com.league.sportsleague.domain.exception.DuplicateTeamException;
@@ -221,11 +222,11 @@ public class Fixture {
         requireLineupEditable(team, "submitLineup");
         LineupRules rules = getLineupRules();
         if (starters.size() != rules.starters()) {
-            throw new IllegalArgumentException(
+            throw new BusinessRuleViolationException(
                     "Exactly %d starters are required, got %d".formatted(rules.starters(), starters.size()));
         }
         if (bench.size() > rules.maxBench()) {
-            throw new IllegalArgumentException(
+            throw new BusinessRuleViolationException(
                     "At most %d substitutes are allowed, got %d".formatted(rules.maxBench(), bench.size()));
         }
         Map<UUID, LineupRole> roles = new LinkedHashMap<>();
@@ -234,13 +235,13 @@ public class Fixture {
         registerSelection(bench, LineupRole.SUBSTITUTE, roles, selected);
         for (Player player : selected.values()) {
             if (!player.isActive() || !isSameTeam(player.getTeam(), team)) {
-                throw new IllegalArgumentException(
+                throw new BusinessRuleViolationException(
                         "%s is not an active player of %s".formatted(player.getName(), team.getName()));
             }
         }
         UUID captainId = captain == null ? null : captain.getId();
         if (captainId != null && roles.get(captainId) != LineupRole.STARTER) {
-            throw new IllegalArgumentException("The captain must be one of the starters");
+            throw new BusinessRuleViolationException("The captain must be one of the starters");
         }
 
         // Applied as a diff: an entry of a player who stays is updated in place. Deleting and re-inserting
@@ -275,7 +276,7 @@ public class Fixture {
             throw new InvalidStateTransitionException("Fixture", status.name(), operation);
         }
         if (!isSameTeam(team, this.homeTeam) && !isSameTeam(team, this.awayTeam)) {
-            throw new IllegalArgumentException("Team does not play in this fixture");
+            throw new BusinessRuleViolationException("Team does not play in this fixture");
         }
         boolean hasPlayerEvents = events.stream()
                 .anyMatch(e -> e.getPlayer() != null && isSameTeam(e.getTeam(), team));
@@ -289,7 +290,7 @@ public class Fixture {
         for (Player player : players) {
             Objects.requireNonNull(player, "Player must not be null");
             if (roles.putIfAbsent(player.getId(), role) != null) {
-                throw new IllegalArgumentException("%s is listed more than once".formatted(player.getName()));
+                throw new BusinessRuleViolationException("%s is listed more than once".formatted(player.getName()));
             }
             selected.put(player.getId(), player);
         }
@@ -333,7 +334,7 @@ public class Fixture {
             requireGoalEventsAllowed("addGoalEvent");
         }
         if (!isSameTeam(event.getTeam(), this.homeTeam) && !isSameTeam(event.getTeam(), this.awayTeam)) {
-            throw new IllegalArgumentException("Team of the event does not play in this fixture");
+            throw new BusinessRuleViolationException("Team of the event does not play in this fixture");
         }
         requirePlayersFitTeam(event);
         events.add(event);
@@ -415,7 +416,7 @@ public class Fixture {
         List<LineupEntry> lineup = getLineup(team);
         if (!lineup.isEmpty()) {
             if (event.getPlayer() == null) {
-                throw new IllegalArgumentException(
+                throw new BusinessRuleViolationException(
                         "A lineup is registered for %s: select the player from it".formatted(team.getName()));
             }
             requireInLineup(lineup, event.getPlayer());
