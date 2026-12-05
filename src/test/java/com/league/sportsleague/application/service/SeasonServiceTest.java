@@ -526,6 +526,31 @@ class SeasonServiceTest {
                 season.getId(), round.getId(), fixture.getId(), a.getId(), outsider.getId(), Instant.now()));
     }
 
+    @Test
+    @DisplayName("getStandings orders the table with the tie-breaks configured on the league and reports them")
+    void getStandingsFollowsTheLeagueTieBreaks() {
+        Team a = new Team("Alpha", "AAA", "S", "C", 2000), b = new Team("Beta", "BBB", "S", "C", 2000);
+        Team c = new Team("Gamma", "CCC", "S", "C", 2000), d = new Team("Delta", "DDD", "S", "C", 2000);
+        Round round = new Round(season, 1, "Round 1", null, null, null);
+        season.addRound(round);
+        Fixture ac = new Fixture(round, a, c, Instant.now());
+        Fixture bd = new Fixture(round, b, d, Instant.now());
+        ac.recordResult(new com.league.sportsleague.domain.valueobject.Score(3, 0));   // A: GD +3, GF 3
+        bd.recordResult(new com.league.sportsleague.domain.valueobject.Score(5, 3));   // B: GD +2, GF 5
+        when(seasonRepository.findById(season.getId())).thenReturn(Optional.of(season));
+        when(fixtureRepository.findFinishedBySeasonWithTeams(season.getId())).thenReturn(List.of(ac, bd));
+
+        var byDefault = seasonService.getStandings(season.getId());
+        assertEquals("Alpha", byDefault.entries().get(0).teamName());
+        assertEquals(List.of("GOAL_DIFFERENCE", "GOALS_FOR", "HEAD_TO_HEAD_POINTS", "HEAD_TO_HEAD_GOAL_DIFFERENCE"),
+                byDefault.tieBreaks());
+
+        league.configureTieBreaks(List.of(TieBreak.GOALS_FOR, TieBreak.GOAL_DIFFERENCE));
+        var configured = seasonService.getStandings(season.getId());
+        assertEquals("Beta", configured.entries().get(0).teamName());
+        assertEquals(List.of("GOALS_FOR", "GOAL_DIFFERENCE"), configured.tieBreaks());
+    }
+
     // ── generateSchedule ──────────────────────────────────────────────────────
 
     @Test

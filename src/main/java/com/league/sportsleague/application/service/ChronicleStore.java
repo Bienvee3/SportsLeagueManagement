@@ -69,9 +69,10 @@ public class ChronicleStore {
         if (finished.stream().noneMatch(f -> f.getId().equals(fixture.getId()))) {
             return List.of();
         }
-        List<StandingsEntry> after = StandingsCalculator.calculate(finished);
+        var order = fixture.getRound().getSeason().getLeague().getTieBreakOrder();
+        List<StandingsEntry> after = StandingsCalculator.calculate(finished, order);
         List<StandingsEntry> before = StandingsCalculator.calculate(
-                finished.stream().filter(f -> !f.getId().equals(fixture.getId())).toList());
+                finished.stream().filter(f -> !f.getId().equals(fixture.getId())).toList(), order);
         return List.of(effectOf(fixture.getHomeTeam(), before, after), effectOf(fixture.getAwayTeam(), before, after));
     }
 

@@ -2,6 +2,7 @@ package com.league.sportsleague.domain;
 
 import com.league.sportsleague.domain.model.Fixture;
 import com.league.sportsleague.domain.model.enums.FixtureStatus;
+import com.league.sportsleague.domain.model.enums.TieBreak;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -14,14 +15,9 @@ import java.util.UUID;
  * Pure domain service: computes the standings table from a list of fixtures.
  * No Spring beans, no JPA — fully stateless and unit-testable.
  *
- * <p>Tie-break cascade (5 levels):
- * <ol>
- *   <li>Total points (W=3, D=1, L=0)</li>
- *   <li>Overall goal difference</li>
- *   <li>Overall goals scored</li>
- *   <li>Head-to-head points among tied teams</li>
- *   <li>Head-to-head goal difference among tied teams</li>
- * </ol>
+ * <p>Order: total points first (W=3, D=1, L=0), always; then the {@link TieBreak} criteria in the order the
+ * league configured ({@link TieBreak#DEFAULT_ORDER} when none is given). The table is derived from the fixtures on
+ * every call, so a result corrected weeks later is simply recomputed with the same order.
  */
 public final class StandingsCalculator {
 
@@ -36,6 +32,13 @@ public final class StandingsCalculator {
      * @return sorted standings list, index 0 = first place
      */
     public static List<StandingsEntry> calculate(List<Fixture> fixtures) {
+        return calculate(fixtures, TieBreak.DEFAULT_ORDER);
+    }
+
+    /**
+     * Same as {@link #calculate(List)} with an explicit tie-break order (applied after points, in list order).
+     */
+    public static List<StandingsEntry> calculate(List<Fixture> fixtures, List<TieBreak> tieBreaks) {
         if (fixtures.isEmpty()) {
             return List.of();
         }
@@ -72,19 +75,28 @@ public final class StandingsCalculator {
         }
 
         List<StandingsEntry> sorted = new ArrayList<>(table.values());
-        sorted.sort(standingsComparator(fixtures));
+        sorted.sort(standingsComparator(fixtures, tieBreaks));
         return List.copyOf(sorted);
     }
 
     // ── Comparator ────────────────────────────────────────────────────────────
 
-    private static Comparator<StandingsEntry> standingsComparator(List<Fixture> allFixtures) {
-        return Comparator
-                .<StandingsEntry, Integer>comparing(e -> -e.points())
-                .thenComparingInt(e -> -e.goalDifference())
-                .thenComparingInt(e -> -e.goalsFor())
-                .thenComparing((a, b) -> compareHeadToHead(a, b, allFixtures, true))
-                .thenComparing((a, b) -> compareHeadToHead(a, b, allFixtures, false));
+    private static Comparator<StandingsEntry> standingsComparator(List<Fixture> allFixtures, List<TieBreak> tieBreaks) {
+        Comparator<StandingsEntry> comparator = Comparator.comparingInt(e -> -e.points());
+        for (TieBreak tieBreak : tieBreaks) {
+            comparator = comparator.thenComparing(comparatorFor(tieBreak, allFixtures));
+        }
+        return comparator;
+    }
+
+    private static Comparator<StandingsEntry> comparatorFor(TieBreak tieBreak, List<Fixture> allFixtures) {
+        return switch (tieBreak) {
+            case GOAL_DIFFERENCE -> Comparator.comparingInt(e -> -e.goalDifference());
+            case GOALS_FOR -> Comparator.comparingInt(e -> -e.goalsFor());
+            case WINS -> Comparator.comparingInt(e -> -e.wins());
+            case HEAD_TO_HEAD_POINTS -> (a, b) -> compareHeadToHead(a, b, allFixtures, true);
+            case HEAD_TO_HEAD_GOAL_DIFFERENCE -> (a, b) -> compareHeadToHead(a, b, allFixtures, false);
+        };
     }
 
     /**

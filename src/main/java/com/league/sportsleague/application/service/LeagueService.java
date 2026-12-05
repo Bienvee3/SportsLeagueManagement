@@ -1,5 +1,6 @@
 package com.league.sportsleague.application.service;
 
+import com.league.sportsleague.application.dto.TieBreakRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import java.util.Set;
 import org.springframework.data.domain.Pageable;
@@ -47,6 +48,15 @@ public class LeagueService {
         League league = leagueRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("League", id));
         league.rename(request.name(), request.country(), request.sportType());
+        leagueRepository.save(league);
+    }
+
+    /** Sets the order in which teams level on points are separated; standings follow it from the next read on. */
+    @PreAuthorize("hasRole('ADMIN')")
+    public void configureTieBreaks(UUID id, TieBreakRequest request) {
+        League league = leagueRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("League", id));
+        league.configureTieBreaks(request.order());
         leagueRepository.save(league);
     }
 

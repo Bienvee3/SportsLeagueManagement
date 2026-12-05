@@ -162,6 +162,12 @@
             <span th:text="${@fmt.dateTime(standings.computedAt)}">now</span>
           </div>
         </div>
+
+        <div th:if="${standings != null and not #lists.isEmpty(standings.entries)}"
+             class="px-3 py-2 small text-secondary border-top border-secondary-subtle">
+          <span th:text="#{tiebreak.tiesBy}">Ties on points are separated by:</span>
+          <span th:each="tb, st : ${standings.tieBreaks}"><span th:text="#{'tiebreak.' + ${tb}}">Goal difference</span><span th:unless="${st.last}"> &rsaquo; </span></span>
+        </div>
       </div>
     </div>
 

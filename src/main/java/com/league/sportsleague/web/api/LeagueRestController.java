@@ -1,5 +1,6 @@
 package com.league.sportsleague.web.api;
 
+import com.league.sportsleague.application.dto.TieBreakRequest;
 import org.springframework.web.bind.annotation.RequestParam;
 import com.league.sportsleague.application.dto.PageResponse;
 import com.league.sportsleague.application.dto.CreateLeagueRequest;
@@ -72,6 +73,15 @@ public class LeagueRestController {
     public ResponseEntity<Void> update(@PathVariable UUID id,
                                        @Valid @RequestBody UpdateLeagueRequest request) {
         leagueService.rename(id, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/tie-breaks")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Set the order of the standings tie-break criteria; points always come first (ADMIN)")
+    public ResponseEntity<Void> configureTieBreaks(@PathVariable UUID id,
+                                                   @Valid @RequestBody TieBreakRequest request) {
+        leagueService.configureTieBreaks(id, request);
         return ResponseEntity.noContent().build();
     }
 

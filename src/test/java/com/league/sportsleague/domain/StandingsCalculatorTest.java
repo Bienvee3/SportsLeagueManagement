@@ -8,6 +8,7 @@ import com.league.sportsleague.domain.model.Team;
 import com.league.sportsleague.domain.model.enums.FixtureStatus;
 import com.league.sportsleague.domain.model.enums.RoundStatus;
 import com.league.sportsleague.domain.model.enums.SeasonStatus;
+import com.league.sportsleague.domain.model.enums.TieBreak;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -391,6 +392,89 @@ class StandingsCalculatorTest {
                     StandingsCalculator.calculate(season).stream().map(StandingsEntry::teamId).toList(),
                     "undoing the correction restores the original order");
             assertEquals(2, oldest.getAudits().size(), "every correction keeps its own audit row");
+        }
+    }
+
+    @Nested
+    @DisplayName("Configurable tie-break order")
+    class ConfigurableTieBreaks {
+
+        private List<String> names(List<StandingsEntry> table) {
+            return table.stream().map(StandingsEntry::teamName).toList();
+        }
+
+        @Test
+        @DisplayName("the default order is goal difference, goals for, then head-to-head")
+        void defaultOrder() {
+            assertEquals(List.of(TieBreak.GOAL_DIFFERENCE, TieBreak.GOALS_FOR,
+                    TieBreak.HEAD_TO_HEAD_POINTS, TieBreak.HEAD_TO_HEAD_GOAL_DIFFERENCE), TieBreak.DEFAULT_ORDER);
+        }
+
+        @Test
+        @DisplayName("goals scored before goal difference reverses two teams level on points")
+        void goalsForBeforeGoalDifference() {
+            Team a = team("A", "AAA"), b = team("B", "BBB"), c = team("C", "CCC"), d = team("D", "DDD");
+            Round r = round(season());
+            // A: 3 pts, GD +3, GF 3.   B: 3 pts, GD +2, GF 5.
+            var fixtures = List.of(finished(r, a, c, 3, 0), finished(r, b, d, 5, 3));
+
+            assertEquals("A", names(StandingsCalculator.calculate(fixtures)).get(0), "default: goal difference decides");
+            assertEquals("B", names(StandingsCalculator.calculate(fixtures,
+                    List.of(TieBreak.GOALS_FOR, TieBreak.GOAL_DIFFERENCE))).get(0));
+        }
+
+        @Test
+        @DisplayName("head-to-head first lets the winner of the direct match finish above a better goal difference")
+        void headToHeadFirst() {
+            Team a = team("A", "AAA"), b = team("B", "BBB"), c = team("C", "CCC");
+            Round r = round(season());
+            // B beat A 1-0; A beat C 5-0.  A: 3 pts, GD +4.   B: 3 pts, GD +1.
+            var fixtures = List.of(finished(r, b, a, 1, 0), finished(r, a, c, 5, 0));
+
+            assertEquals("A", names(StandingsCalculator.calculate(fixtures)).get(0));
+            assertEquals("B", names(StandingsCalculator.calculate(fixtures,
+                    List.of(TieBreak.HEAD_TO_HEAD_POINTS, TieBreak.GOAL_DIFFERENCE))).get(0));
+        }
+
+        @Test
+        @DisplayName("wins first prefers one win over three draws when points are level")
+        void winsFirst() {
+            Team a = team("A", "AAA"), b = team("B", "BBB"), c = team("C", "CCC"), d = team("D", "DDD"), e = team("E", "EEE");
+            Round r = round(season());
+            // A: W 1-0 vs C, L 0-2 vs D -> 3 pts, 1 win, GD -1.   B: three 0-0 draws -> 3 pts, 0 wins, GD 0.
+            var fixtures = List.of(finished(r, a, c, 1, 0), finished(r, d, a, 2, 0),
+                    finished(r, b, c, 0, 0), finished(r, b, d, 0, 0), finished(r, b, e, 0, 0));
+
+            List<String> byDefault = names(StandingsCalculator.calculate(fixtures));
+            assertTrue(byDefault.indexOf("B") < byDefault.indexOf("A"), "default: goal difference 0 beats -1");
+            List<String> winsFirst = names(StandingsCalculator.calculate(fixtures,
+                    List.of(TieBreak.WINS, TieBreak.GOAL_DIFFERENCE)));
+            assertTrue(winsFirst.indexOf("A") < winsFirst.indexOf("B"));
+        }
+
+        @Test
+        @DisplayName("points always come first, whatever the configured order")
+        void pointsAlwaysFirst() {
+            Team a = team("A", "AAA"), b = team("B", "BBB");
+            Round r = round(season());
+            var fixtures = List.of(finished(r, a, b, 1, 0));
+
+            assertEquals("A", names(StandingsCalculator.calculate(fixtures, List.of(TieBreak.GOALS_FOR))).get(0));
+        }
+
+        @Test
+        @DisplayName("a correction weeks later is recomputed with the same configured order")
+        void correctionKeepsTheConfiguredOrder() {
+            Team a = team("A", "AAA"), b = team("B", "BBB"), c = team("C", "CCC"), d = team("D", "DDD");
+            Round r = round(season());
+            Fixture ac = finished(r, a, c, 3, 0);
+            var fixtures = List.of(ac, finished(r, b, d, 5, 3));
+            List<TieBreak> goalsFirst = List.of(TieBreak.GOALS_FOR, TieBreak.GOAL_DIFFERENCE);
+            assertEquals("B", names(StandingsCalculator.calculate(fixtures, goalsFirst)).get(0));
+
+            setScores(ac, 6, 0);   // corrected: A now has GF 6
+
+            assertEquals("A", names(StandingsCalculator.calculate(fixtures, goalsFirst)).get(0));
         }
     }
 }

@@ -306,8 +306,10 @@ public class SeasonService {
     public StandingsResponse getStandings(UUID seasonId) {
         Season season = requireSeason(seasonId);
         var fixtures = fixtureRepository.findFinishedBySeasonWithTeams(seasonId);
-        var entries  = StandingsCalculator.calculate(fixtures);
-        return new StandingsResponse(season.getId(), season.getName(), Instant.now(), entries);
+        var order    = season.getLeague().getTieBreakOrder();
+        var entries  = StandingsCalculator.calculate(fixtures, order);
+        return new StandingsResponse(season.getId(), season.getName(), Instant.now(), entries,
+                order.stream().map(Enum::name).toList());
     }
 
     /** Goals, assists, cards, appearances and minutes per player over the finished matches of the season. */

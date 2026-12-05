@@ -46,7 +46,7 @@ class LeagueRestControllerTest {
 
     private LeagueResponse sampleResponse() {
         return new LeagueResponse(ID, "SuperSport HNL", "supersport-hnl",
-                "FOOTBALL", "Croatia", Instant.now());
+                "FOOTBALL", "Croatia", Instant.now(), List.of("GOAL_DIFFERENCE", "GOALS_FOR"));
     }
 
     @Test
@@ -153,5 +153,50 @@ class LeagueRestControllerTest {
     void anonymousIsUnauthorized() throws Exception {
         mockMvc.perform(get("/api/leagues"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("PUT /api/leagues/{id}/tie-breaks returns 204 and passes the order to the service")
+    void configureTieBreaks() throws Exception {
+        mockMvc.perform(put("/api/leagues/{id}/tie-breaks", ID).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"order\":[\"GOALS_FOR\",\"HEAD_TO_HEAD_POINTS\"]}"))
+                .andExpect(status().isNoContent());
+        org.mockito.Mockito.verify(leagueService).configureTieBreaks(ID,
+                new com.league.sportsleague.application.dto.TieBreakRequest(List.of(
+                        com.league.sportsleague.domain.model.enums.TieBreak.GOALS_FOR,
+                        com.league.sportsleague.domain.model.enums.TieBreak.HEAD_TO_HEAD_POINTS)));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("PUT tie-breaks with an empty list is a 400 and an unknown criterion is a 400")
+    void configureTieBreaksValidation() throws Exception {
+        mockMvc.perform(put("/api/leagues/{id}/tie-breaks", ID).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"order\":[]}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/leagues/{id}/tie-breaks", ID).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"order\":[\"LUCK\"]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = "OFFICIAL")
+    @DisplayName("PUT tie-breaks is forbidden for OFFICIAL")
+    void configureTieBreaksForbidden() throws Exception {
+        mockMvc.perform(put("/api/leagues/{id}/tie-breaks", ID).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"order\":[\"WINS\"]}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "VIEWER")
+    @DisplayName("an id that is not a UUID is a 400 ProblemDetail, not a 500")
+    void invalidUuidIsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/leagues/{id}", "not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.detail").value("Invalid value for 'id'"));
     }
 }

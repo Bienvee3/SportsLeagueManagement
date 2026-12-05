@@ -65,7 +65,7 @@ class SeasonViewControllerTest {
     @BeforeEach
     void stubs() {
         when(leagueService.findById(LEAGUE_ID)).thenReturn(
-                new LeagueResponse(LEAGUE_ID, "SuperSport HNL", "supersport-hnl", "FOOTBALL", "Croatia", Instant.now()));
+                new LeagueResponse(LEAGUE_ID, "SuperSport HNL", "supersport-hnl", "FOOTBALL", "Croatia", Instant.now(), List.of("GOAL_DIFFERENCE")));
         when(seasonService.findById(SEASON_ID)).thenReturn(
                 new SeasonResponse(SEASON_ID, LEAGUE_ID, "SuperSport HNL", "supersport-hnl", "2026/2027", 2026, 2027,
                         "ACTIVE", true, 1));

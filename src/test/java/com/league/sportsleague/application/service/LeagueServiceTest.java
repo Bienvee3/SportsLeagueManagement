@@ -188,4 +188,40 @@ class LeagueServiceTest {
         assertThrows(IllegalArgumentException.class, () -> leagueService.findPage(0, 10, "id"));
         verifyNoInteractions(leagueRepository);
     }
+
+    @Test
+    @DisplayName("configureTieBreaks stores the new order on the league and saves it")
+    void configureTieBreaksSaves() {
+        when(leagueRepository.findById(sampleLeague.getId())).thenReturn(Optional.of(sampleLeague));
+
+        leagueService.configureTieBreaks(sampleLeague.getId(), new com.league.sportsleague.application.dto.TieBreakRequest(
+                List.of(com.league.sportsleague.domain.model.enums.TieBreak.GOALS_FOR,
+                        com.league.sportsleague.domain.model.enums.TieBreak.WINS)));
+
+        assertEquals(List.of(com.league.sportsleague.domain.model.enums.TieBreak.GOALS_FOR,
+                com.league.sportsleague.domain.model.enums.TieBreak.WINS), sampleLeague.getTieBreakOrder());
+        verify(leagueRepository).save(sampleLeague);
+    }
+
+    @Test
+    @DisplayName("configureTieBreaks with a repeated criterion changes nothing and saves nothing")
+    void configureTieBreaksRejectsRepeats() {
+        when(leagueRepository.findById(sampleLeague.getId())).thenReturn(Optional.of(sampleLeague));
+
+        assertThrows(IllegalArgumentException.class, () -> leagueService.configureTieBreaks(sampleLeague.getId(),
+                new com.league.sportsleague.application.dto.TieBreakRequest(List.of(
+                        com.league.sportsleague.domain.model.enums.TieBreak.WINS,
+                        com.league.sportsleague.domain.model.enums.TieBreak.WINS))));
+        verify(leagueRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("configureTieBreaks throws EntityNotFoundException for an unknown league")
+    void configureTieBreaksUnknownLeague() {
+        when(leagueRepository.findById(any())).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> leagueService.configureTieBreaks(UUID.randomUUID(),
+                new com.league.sportsleague.application.dto.TieBreakRequest(List.of(
+                        com.league.sportsleague.domain.model.enums.TieBreak.WINS))));
+    }
 }

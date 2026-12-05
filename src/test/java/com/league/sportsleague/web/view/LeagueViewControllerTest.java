@@ -36,7 +36,7 @@ class LeagueViewControllerTest {
     private static final UUID ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
 
     private LeagueResponse sample() {
-        return new LeagueResponse(ID, "SuperSport HNL", "supersport-hnl", "FOOTBALL", "Croatia", Instant.now());
+        return new LeagueResponse(ID, "SuperSport HNL", "supersport-hnl", "FOOTBALL", "Croatia", Instant.now(), List.of("GOAL_DIFFERENCE", "GOALS_FOR"));
     }
 
     @Test
@@ -106,5 +106,42 @@ class LeagueViewControllerTest {
     void anonymousRedirectsToLogin() throws Exception {
         mockMvc.perform(get("/leagues"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("POST /leagues/{id}/tie-breaks keeps the order of the selects and skips the empty ones")
+    void configureTieBreaks() throws Exception {
+        mockMvc.perform(post("/leagues/{id}/tie-breaks", ID).with(csrf())
+                        .param("order", "HEAD_TO_HEAD_POINTS", "", "GOALS_FOR"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/leagues/" + ID))
+                .andExpect(flash().attribute("flashKey", "leagues.flash.tieBreaksUpdated"));
+        org.mockito.Mockito.verify(leagueService).configureTieBreaks(ID,
+                new com.league.sportsleague.application.dto.TieBreakRequest(List.of(
+                        com.league.sportsleague.domain.model.enums.TieBreak.HEAD_TO_HEAD_POINTS,
+                        com.league.sportsleague.domain.model.enums.TieBreak.GOALS_FOR)));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("POST tie-breaks with nothing chosen goes back with the reason and an unknown value is not a 500")
+    void configureTieBreaksRefused() throws Exception {
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("At least one tie-break criterion is required"))
+                .when(leagueService).configureTieBreaks(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        mockMvc.perform(post("/leagues/{id}/tie-breaks", ID).with(csrf()).param("order", ""))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("errorMsg", "At least one tie-break criterion is required"));
+        mockMvc.perform(post("/leagues/{id}/tie-breaks", ID).with(csrf()).param("order", "LUCK"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("errorMsg"));
+    }
+
+    @Test
+    @WithMockUser(roles = "OFFICIAL")
+    @DisplayName("POST tie-breaks is forbidden for OFFICIAL")
+    void configureTieBreaksForbidden() throws Exception {
+        mockMvc.perform(post("/leagues/{id}/tie-breaks", ID).with(csrf()).param("order", "WINS"))
+                .andExpect(status().isForbidden());
     }
 }

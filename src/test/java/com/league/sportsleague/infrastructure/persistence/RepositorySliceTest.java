@@ -88,6 +88,23 @@ class RepositorySliceTest {
         }
 
         @Test
+        @DisplayName("the seeded league has the default tie-break order and a configured order survives a reload (V12)")
+        void tieBreakOrderIsPersisted() {
+            var seeded = leagueRepository.findById(LEAGUE_ID).orElseThrow();
+            assertEquals(com.league.sportsleague.domain.model.enums.TieBreak.DEFAULT_ORDER, seeded.getTieBreakOrder());
+
+            seeded.configureTieBreaks(List.of(com.league.sportsleague.domain.model.enums.TieBreak.WINS,
+                    com.league.sportsleague.domain.model.enums.TieBreak.GOALS_FOR));
+            leagueRepository.save(seeded);
+            em.flush();
+            em.clear();
+
+            assertEquals(List.of(com.league.sportsleague.domain.model.enums.TieBreak.WINS,
+                            com.league.sportsleague.domain.model.enums.TieBreak.GOALS_FOR),
+                    leagueRepository.findById(LEAGUE_ID).orElseThrow().getTieBreakOrder());
+        }
+
+        @Test
         @DisplayName("findAll returns at least the seeded league")
         void findAllContainsSeedLeague() {
             List<League> all = leagueRepository.findAll();

@@ -1,5 +1,6 @@
 package com.league.sportsleague.domain.model;
 
+import com.league.sportsleague.domain.model.enums.TieBreak;
 import com.league.sportsleague.domain.valueobject.Slug;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -34,6 +35,9 @@ public class League {
     private String sportType = "FOOTBALL";
 
     private String country;
+
+    /** Comma-separated {@link TieBreak} names in application order; read and written through the methods below. */
+    private String tieBreakOrder = join(TieBreak.DEFAULT_ORDER);
 
     @Column(updatable = false)
     private Instant createdAt;
@@ -86,6 +90,31 @@ public class League {
         if (sportType != null && !sportType.isBlank()) {
             this.sportType = sportType;
         }
+    }
+
+    /**
+     * Sets the order in which teams level on points are separated (points always come first). At least one
+     * criterion, none repeated; an invalid order leaves the league unchanged.
+     */
+    public void configureTieBreaks(List<TieBreak> order) {
+        if (order == null || order.isEmpty())
+            throw new IllegalArgumentException("At least one tie-break criterion is required");
+        if (order.stream().anyMatch(java.util.Objects::isNull))
+            throw new IllegalArgumentException("A tie-break criterion must not be null");
+        if (new java.util.HashSet<>(order).size() != order.size())
+            throw new IllegalArgumentException("A tie-break criterion can be used only once");
+        this.tieBreakOrder = join(order);
+    }
+
+    /** The configured tie-break order, never empty. */
+    public List<TieBreak> getTieBreakOrder() {
+        return java.util.Arrays.stream(tieBreakOrder.split(","))
+                .map(TieBreak::valueOf)
+                .toList();
+    }
+
+    private static String join(List<TieBreak> order) {
+        return order.stream().map(Enum::name).collect(java.util.stream.Collectors.joining(","));
     }
 
     // Bidirectional Collection Synchronization

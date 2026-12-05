@@ -1,5 +1,6 @@
 package com.league.sportsleague.web.view;
 
+import java.util.List;
 import com.league.sportsleague.application.dto.CreateLeagueRequest;
 import com.league.sportsleague.application.dto.UpdateLeagueRequest;
 import com.league.sportsleague.application.service.LeagueService;
@@ -42,6 +43,7 @@ public class LeagueViewController {
         var league = leagueService.findById(id);
         model.addAttribute("league", league);
         model.addAttribute("seasons", seasonService.findByLeague(id));
+        model.addAttribute("tieBreakOptions", com.league.sportsleague.domain.model.enums.TieBreak.values());
         model.addAttribute("currentPage", "leagues");
         return "leagues/detail";
     }
@@ -121,6 +123,27 @@ public class LeagueViewController {
             model.addAttribute("errorMsg", e.getMessage());
             return "leagues/form";
         }
+    }
+
+    // ── ADMIN: standings tie-breaks ───────────────────────────────────────────
+
+    /** The form sends one select per position; empty positions are skipped, the order is the position order. */
+    @PostMapping("/{id}/tie-breaks")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String configureTieBreaks(@PathVariable UUID id,
+                                     @org.springframework.web.bind.annotation.RequestParam(required = false) List<String> order,
+                                     RedirectAttributes ra) {
+        try {
+            List<com.league.sportsleague.domain.model.enums.TieBreak> chosen = (order == null ? List.<String>of() : order).stream()
+                    .filter(s -> !s.isBlank())
+                    .map(com.league.sportsleague.domain.model.enums.TieBreak::valueOf)
+                    .toList();
+            leagueService.configureTieBreaks(id, new com.league.sportsleague.application.dto.TieBreakRequest(chosen));
+            ra.addFlashAttribute("flashKey", "leagues.flash.tieBreaksUpdated");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("errorMsg", e.getMessage());
+        }
+        return "redirect:/leagues/" + id;
     }
 
     // ── ADMIN: delete ─────────────────────────────────────────────────────────

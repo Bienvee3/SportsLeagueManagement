@@ -98,6 +98,30 @@ public class RestExceptionHandler {
         return problem;
     }
 
+    /** Unreadable body, e.g. broken JSON or a value that is not one of an enum's constants. */
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    ProblemDetail handleUnreadableBody(org.springframework.http.converter.HttpMessageNotReadableException ex) {
+        return badRequest("The request body is missing or malformed");
+    }
+
+    /** A path or query value of the wrong type, e.g. an id that is not a UUID. */
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    ProblemDetail handleTypeMismatch(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException ex) {
+        return badRequest("Invalid value for '" + ex.getName() + "'");
+    }
+
+    @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+    ProblemDetail handleMissingParameter(org.springframework.web.bind.MissingServletRequestParameterException ex) {
+        return badRequest("Missing required parameter '" + ex.getParameterName() + "'");
+    }
+
+    private static ProblemDetail badRequest(String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        problem.setType(URI.create("urn:sports-league:error:bad-request"));
+        problem.setTitle("Bad Request");
+        return problem;
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     void rethrowAccessDenied(AccessDeniedException ex) throws AccessDeniedException {
         throw ex;

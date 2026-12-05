@@ -10,5 +10,7 @@ public record StandingsResponse(
         UUID seasonId,
         String seasonName,
         Instant computedAt,
-        List<StandingsEntry> entries
+        List<StandingsEntry> entries,
+        /** The tie-break order the table was computed with, after points. */
+        List<String> tieBreaks
 ) {}
