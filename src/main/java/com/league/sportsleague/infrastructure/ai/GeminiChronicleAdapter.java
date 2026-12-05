@@ -35,11 +35,19 @@ public class GeminiChronicleAdapter implements ChroniclePort {
 
     @Override
     public ChronicleResult translate(ChronicleResult source, Language target) {
-        String prompt = "Translate the following football match chronicle into %s. Keep every name, number, "
+        return new ChronicleResult(call(buildTranslationPrompt(source, target)), target);
+    }
+
+    /**
+     * The source text sits between markers instead of after a label: with a "CHRONICLE:" label the model
+     * echoed it as a title at the start of every translation (live evaluation 2026-11-19).
+     */
+    static String buildTranslationPrompt(ChronicleResult source, Language target) {
+        return "Translate the football match chronicle between the <<< and >>> markers into %s. Keep every name, "
                 .formatted(languageInstruction(target))
-                + "score and fact exactly as written, keep the paragraph structure, add nothing and omit "
-                + "nothing. Output only the translated text.\n\nCHRONICLE:\n" + source.text();
-        return new ChronicleResult(call(prompt), target);
+                + "number, score and fact exactly as written, keep the paragraph structure, add nothing and omit "
+                + "nothing. Output only the translated text: no title, no label, no markers, no comments.\n\n<<<\n"
+                + source.text() + "\n>>>";
     }
 
     private String call(String prompt) {

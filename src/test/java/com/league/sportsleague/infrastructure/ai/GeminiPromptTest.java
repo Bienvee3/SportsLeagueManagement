@@ -57,4 +57,16 @@ class GeminiPromptTest {
         assertTrue(prompt.contains("YOUR PREVIOUS ANSWER WAS REJECTED"));
         assertTrue(prompt.contains("- The scoreline 5-0 is not in the data"));
     }
+
+    @Test
+    @DisplayName("the translation prompt wraps the text in markers and forbids titles, so no label is echoed")
+    void translationPromptHasNoEchoableLabel() {
+        String prompt = GeminiChronicleAdapter.buildTranslationPrompt(
+                new com.league.sportsleague.domain.ai.ChronicleResult("Dinamo won 2-1.", Language.ENGLISH), Language.CROATIAN);
+
+        assertTrue(prompt.contains("<<<\nDinamo won 2-1.\n>>>"));
+        assertTrue(prompt.contains("no title, no label"));
+        assertTrue(prompt.contains("Croatian"));
+        assertFalse(prompt.contains("CHRONICLE:"), "a CHRONICLE: label was copied into the output as a title");
+    }
 }
