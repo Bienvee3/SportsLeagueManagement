@@ -11,6 +11,7 @@ public record RoundResponse(
         String name,
         String status,
         LocalDate startDate,
+        LocalDate endDate,
         int fixtureCount
 ) {
     public static RoundResponse from(Round round) {
@@ -20,6 +21,7 @@ public record RoundResponse(
                 round.getName(),
                 round.getStatus().name(),
                 round.getStartDate(),
+                round.getEndDate(),
                 round.getFixtures().size()
         );
     }

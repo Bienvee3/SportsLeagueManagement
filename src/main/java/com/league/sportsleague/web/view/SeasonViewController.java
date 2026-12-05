@@ -1,5 +1,8 @@
 package com.league.sportsleague.web.view;
 
+import com.league.sportsleague.domain.exception.EntityNotFoundException;
+import com.league.sportsleague.application.dto.UpdateRoundRequest;
+import com.league.sportsleague.application.dto.RoundResponse;
 import com.league.sportsleague.application.dto.CreateSeasonRequest;
 import com.league.sportsleague.application.dto.FixtureResponse;
 import com.league.sportsleague.application.dto.RegisterTeamRequest;
@@ -206,6 +209,150 @@ public class SeasonViewController {
             model.addAttribute("errorMsg", e.getMessage());
             return "seasons/form";
         }
+    }
+
+    // ── ADMIN: edit season ────────────────────────────────────────────────────
+
+    @GetMapping("/{id}/edit")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String editForm(@PathVariable UUID leagueId, @PathVariable UUID id, Model model) {
+        var season = seasonService.findById(id);
+        seasonForm(model, leagueId, season.id(), new CreateSeasonRequest(season.name(), season.yearStart(), season.yearEnd()));
+        return "seasons/form";
+    }
+
+    @PostMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String update(@PathVariable UUID leagueId,
+                         @PathVariable UUID id,
+                         @ModelAttribute("form") @Valid CreateSeasonRequest form,
+                         BindingResult br,
+                         Model model,
+                         RedirectAttributes ra) {
+        if (br.hasErrors()) {
+            seasonForm(model, leagueId, id, form);
+            return "seasons/form";
+        }
+        try {
+            seasonService.updateSeason(id, form);
+            ra.addFlashAttribute("flashKey", "seasons.flash.updated");
+            return "redirect:/leagues/" + leagueId + "/seasons/" + id;
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            seasonForm(model, leagueId, id, form);
+            model.addAttribute("errorMsg", "A season named \"" + form.name() + "\" already exists in this league.");
+            return "seasons/form";
+        } catch (IllegalStateException | IllegalArgumentException | com.league.sportsleague.domain.exception.InvalidStateTransitionException e) {
+            seasonForm(model, leagueId, id, form);
+            model.addAttribute("errorMsg", e.getMessage());
+            return "seasons/form";
+        }
+    }
+
+    private void seasonForm(Model model, UUID leagueId, UUID seasonId, CreateSeasonRequest form) {
+        model.addAttribute("league", leagueService.findById(leagueId));
+        model.addAttribute("season", seasonService.findById(seasonId));
+        model.addAttribute("form", form);
+        model.addAttribute("editMode", true);
+        model.addAttribute("currentPage", "leagues");
+    }
+
+    // ── ADMIN: edit round and match ───────────────────────────────────────────
+
+    @GetMapping("/{id}/rounds/{roundId}/edit")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String editRoundForm(@PathVariable UUID leagueId,
+                                @PathVariable UUID id,
+                                @PathVariable UUID roundId,
+                                Model model) {
+        var round = findRound(id, roundId);
+        roundForm(model, leagueId, id, roundId, new UpdateRoundRequest(round.name(), round.startDate(), round.endDate()));
+        return "seasons/round-form";
+    }
+
+    @PostMapping("/{id}/rounds/{roundId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String updateRound(@PathVariable UUID leagueId,
+                              @PathVariable UUID id,
+                              @PathVariable UUID roundId,
+                              @ModelAttribute("form") @Valid UpdateRoundRequest form,
+                              BindingResult br,
+                              Model model,
+                              RedirectAttributes ra) {
+        if (br.hasErrors()) {
+            roundForm(model, leagueId, id, roundId, form);
+            return "seasons/round-form";
+        }
+        try {
+            seasonService.updateRound(id, roundId, form.name(), form.startDate(), form.endDate());
+            ra.addFlashAttribute("flashKey", "seasons.flash.roundUpdated");
+            return "redirect:/leagues/" + leagueId + "/seasons/" + id + "/calendar#round-" + roundId;
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            roundForm(model, leagueId, id, roundId, form);
+            model.addAttribute("errorMsg", e.getMessage());
+            return "seasons/round-form";
+        }
+    }
+
+    private void roundForm(Model model, UUID leagueId, UUID seasonId, UUID roundId, UpdateRoundRequest form) {
+        model.addAttribute("league", leagueService.findById(leagueId));
+        model.addAttribute("season", seasonService.findById(seasonId));
+        model.addAttribute("round", findRound(seasonId, roundId));
+        model.addAttribute("form", form);
+        model.addAttribute("currentPage", "calendar");
+    }
+
+    private RoundResponse findRound(UUID seasonId, UUID roundId) {
+        return seasonService.findRounds(seasonId).stream()
+                .filter(r -> r.id().equals(roundId))
+                .findFirst()
+                .orElseThrow(() -> new EntityNotFoundException("Round", roundId));
+    }
+
+    @GetMapping("/{id}/rounds/{roundId}/fixtures/{fixtureId}/edit")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String editFixtureForm(@PathVariable UUID leagueId,
+                                  @PathVariable UUID id,
+                                  @PathVariable UUID roundId,
+                                  @PathVariable UUID fixtureId,
+                                  Model model,
+                                  RedirectAttributes ra) {
+        FixtureResponse fixture = fixtureService.findById(fixtureId);
+        if (!"SCHEDULED".equals(fixture.status())) {
+            ra.addFlashAttribute("flashKey", "seasons.flash.matchLocked");
+            return "redirect:/leagues/" + leagueId + "/seasons/" + id + "/calendar";
+        }
+        model.addAttribute("league", leagueService.findById(leagueId));
+        model.addAttribute("season", seasonService.findById(id));
+        model.addAttribute("round", findRound(id, roundId));
+        model.addAttribute("fixture", fixture);
+        model.addAttribute("registeredTeams", seasonService.findRegisteredTeams(id));
+        model.addAttribute("homeTeamId", fixture.homeTeamId());
+        model.addAttribute("awayTeamId", fixture.awayTeamId());
+        model.addAttribute("kickoff", LocalDateTime.ofInstant(fixture.scheduledTime(), ZoneOffset.UTC)
+                .truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString());
+        model.addAttribute("currentPage", "calendar");
+        return "seasons/fixture-form";
+    }
+
+    @PostMapping("/{id}/rounds/{roundId}/fixtures/{fixtureId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String updateFixture(@PathVariable UUID leagueId,
+                                @PathVariable UUID id,
+                                @PathVariable UUID roundId,
+                                @PathVariable UUID fixtureId,
+                                @RequestParam UUID homeTeamId,
+                                @RequestParam UUID awayTeamId,
+                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime scheduledTime,
+                                RedirectAttributes ra) {
+        String calendar = "redirect:/leagues/" + leagueId + "/seasons/" + id + "/calendar#round-" + roundId;
+        try {
+            seasonService.updateFixture(id, roundId, fixtureId, homeTeamId, awayTeamId, scheduledTime.toInstant(ZoneOffset.UTC));
+            ra.addFlashAttribute("flashKey", "seasons.flash.matchUpdated");
+        } catch (IllegalStateException | IllegalArgumentException | DuplicateTeamException
+                 | com.league.sportsleague.domain.exception.InvalidStateTransitionException e) {
+            ra.addFlashAttribute("errorMsg", e.getMessage());
+        }
+        return calendar;
     }
 
     // ── ADMIN: lifecycle ──────────────────────────────────────────────────────

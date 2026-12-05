@@ -147,7 +147,7 @@ class SeasonRestControllerTest {
     @DisplayName("GET rounds returns 200 with list")
     void listRounds() throws Exception {
         when(seasonService.findRounds(SEASON_ID)).thenReturn(List.of(
-                new com.league.sportsleague.application.dto.RoundResponse(ROUND_ID, 1, "Round 1", "SCHEDULED", null, 0)));
+                new com.league.sportsleague.application.dto.RoundResponse(ROUND_ID, 1, "Round 1", "SCHEDULED", null, null, 0)));
         mockMvc.perform(get("/api/leagues/{l}/seasons/{s}/rounds", LEAGUE_ID, SEASON_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].roundNumber").value(1));

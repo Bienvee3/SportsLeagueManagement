@@ -53,6 +53,11 @@
       <span class="fw-semibold" th:unless="${r.name == 'Round ' + r.roundNumber}" th:text="${r.name}">Name</span>
       <span class="text-secondary small font-monospace" th:if="${r.startDate != null}" th:text="${@fmt.date(r.startDate)}">Date</span>
       <span class="badge bg-secondary ms-auto" th:text="#{seasons.calendar.matchCount(${r.fixtureCount})}">0 matches</span>
+      <a sec:authorize="hasRole('ADMIN')" th:if="${season.status != 'COMPLETED'}"
+         th:href="@{/leagues/{lid}/seasons/{sid}/rounds/{rid}/edit(lid=${league.id},sid=${season.id},rid=${r.id})}"
+         class="btn btn-sm btn-outline-secondary" th:title="#{seasons.calendar.editRound}" title="Edit round">
+        <i class="bi bi-pencil"></i>
+      </a>
       <form sec:authorize="hasRole('ADMIN')"
             th:action="@{/leagues/{lid}/seasons/{sid}/rounds/{rid}/delete(lid=${league.id},sid=${season.id},rid=${r.id})}"
             method="post" class="m-0">
@@ -102,6 +107,11 @@
           </a>
           <a th:href="@{/fixtures/{id}(id=${f.id})}" class="btn btn-sm btn-outline-secondary" th:title="#{seasons.calendar.details}" title="Details">
             <i class="bi bi-chevron-right"></i>
+          </a>
+          <a sec:authorize="hasRole('ADMIN')" th:if="${f.status == 'SCHEDULED' and season.status != 'COMPLETED'}"
+             th:href="@{/leagues/{lid}/seasons/{sid}/rounds/{rid}/fixtures/{fid}/edit(lid=${league.id},sid=${season.id},rid=${r.id},fid=${f.id})}"
+             class="btn btn-sm btn-outline-secondary" th:title="#{seasons.calendar.editMatch}" title="Edit match">
+            <i class="bi bi-pencil"></i>
           </a>
           <form sec:authorize="hasRole('ADMIN')" th:if="${f.status != 'FINISHED'}"
                 th:action="@{/leagues/{lid}/seasons/{sid}/rounds/{rid}/fixtures/{fid}/delete(lid=${league.id},sid=${season.id},rid=${r.id},fid=${f.id})}"
