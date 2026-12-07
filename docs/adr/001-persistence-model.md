@@ -8,7 +8,8 @@ Accepted
 
 ## Authors
 - Doalto Cavada Bienvenido (Student)
-- System Architecture Team
+
+AI assistance: drafted with an AI assistant and reviewed by the author; see [docs/ai-usage.md](../ai-usage.md).
 
 ---
 
