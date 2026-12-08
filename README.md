@@ -171,15 +171,12 @@ the application together with PostgreSQL, using the `prod` profile and the varia
 ### Running Tests
 
 ```powershell
-# Standard test suite (no Docker required)
+# Whole test suite, on a real PostgreSQL 17 container started by Testcontainers (Docker must be running)
 .\mvnw.cmd test
-
-# Integration tests with real PostgreSQL via Testcontainers (requires Docker)
-.\mvnw.cmd verify -Pintegration
 ```
 
-Continuous integration (`.github/workflows/ci.yml`) runs `mvnw verify` (with the JaCoCo gate), the
-`-Pintegration` tests and a Docker build on every push.
+Continuous integration (`.github/workflows/ci.yml`) runs `mvnw verify` (with the JaCoCo gate) and a Docker build on
+every push; the tests start their own PostgreSQL container, and GitHub's runners include Docker.
 
 ---
 
@@ -205,7 +202,7 @@ never fire the same job twice). Cron expressions and the grace period are in `ap
 |---|---|---|
 | Layered web app, constructor injection, Thymeleaf screens with validation and PRG | `web/view`, `application/service`, `templates/` | `docs/ARCHITECTURE.md`; full CRUD for leagues, teams, seasons, rounds and matches (edit forms included) |
 | Spring Security, three roles, BCrypt, CSRF, method security | `infrastructure/security`, `@PreAuthorize` on controllers **and** services | `SecurityAccessTest`, `ServiceAuthorizationTest` |
-| PostgreSQL + Flyway, pool justified | `db/migration` V1–V12, `application.yml` | pool paragraph above; `-Pintegration` runs on Testcontainers |
+| PostgreSQL + Flyway, pool justified | `db/migration` V1–V12, `application.yml` | pool paragraph above; every database test runs on PostgreSQL 17 via Testcontainers |
 | Hibernate relations, lazy loading, N+1 fixed and measured | `domain/model`, `JpaFixtureRepository` | `docs/performance.md` (19 statements to 1) |
 | REST with DTOs, ProblemDetail, paging and sorting | `web/api`, `PageQuery` | `/swagger-ui`; 200/201/204/400/403/404/409/422/429/503 |
 | Tests and coverage | `src/test` | `docs/jacoco/README.md` (service layer above 95 %) |

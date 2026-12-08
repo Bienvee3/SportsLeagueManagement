@@ -1,7 +1,7 @@
 # System Architecture — Sports League Management
 
 Layered architecture with Ports and Adapters for the one external integration (AI). Everything below is
-implemented and verified by `mvnw verify` (633 tests) unless marked otherwise. Diagrams: `docs/uml/` (domain,
+implemented and verified by `mvnw verify` (700 tests, database tests on PostgreSQL via Testcontainers) unless marked otherwise. Diagrams: `docs/uml/` (domain,
 aggregate chain, states, runtime environments). Decisions: `docs/adr/`.
 
 ## 1. Layers

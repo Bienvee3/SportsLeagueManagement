@@ -48,12 +48,9 @@ node "Development — laptop" #eaf5ea {
 
 ' ------------------------------------------------------------
 node "Tests / CI — GitHub Actions" #e8f0f8 {
-    component "mvnw verify\nprofile: test, JUnit 6 + Mockito\nAI stub: always throws" as APP_TEST
-    database "H2 in-memory\nMODE=PostgreSQL" as H2_TEST
-    component "mvnw verify -Pintegration\nTestcontainers" as APP_IT
-    database "PostgreSQL 17\ncontainer" as PG_IT
-    APP_TEST -down-> H2_TEST
-    APP_IT -down-> PG_IT
+    component "mvnw verify (needs Docker)\nprofile: test, JUnit 6 + Mockito\nAI stub: always throws" as APP_TEST
+    database "PostgreSQL 17 container\n(one per test run,\none database per context)" as PG_TEST
+    APP_TEST -down-> PG_TEST : Testcontainers
 }
 
 note as FW_NOTE
@@ -67,9 +64,9 @@ note as FW_NOTE
 end note
 
 note as TEST_NOTE
-    **Test suite: 633 tests, 0 failures**
+    **Test suite: 700 tests, 0 failures**
     JaCoCo gate on application.service
-    Integration profile: 4 tests on real PostgreSQL
+    Database tests run on real PostgreSQL
 end note
 
 @enduml

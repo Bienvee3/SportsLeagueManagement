@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -22,24 +23,20 @@ import static org.mockito.Mockito.verify;
 
 /**
  * Starts the real Quartz scheduler with the JDBC job store in cluster mode against the Flyway-created
- * tables (migration V11, H2 here, PostgreSQL in production). Proves the schema works, the jobs and
+ * tables (migration V11) on PostgreSQL with the same delegate as production. Proves the schema works, the jobs and
  * triggers are persisted, and that a fired job is built through the constructor and runs.
  */
 @SpringBootTest
 @ActiveProfiles("test")
+@ContextConfiguration(initializers = com.league.sportsleague.PostgresContainerInitializer.class)
 @TestPropertySource(properties = {
-    "spring.datasource.url=jdbc:h2:mem:quartz_testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE",
-    "spring.datasource.driver-class-name=org.h2.Driver",
-    "spring.datasource.username=sa",
-    "spring.datasource.password=",
-    "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
     "spring.quartz.auto-startup=true",
     "spring.quartz.job-store-type=jdbc",
     "spring.quartz.jdbc.initialize-schema=never",
     "spring.quartz.scheduler-name=quartz-test-scheduler",
     "spring.quartz.properties.org.quartz.scheduler.instanceId=AUTO",
     "spring.quartz.properties.org.quartz.jobStore.isClustered=true",
-    "spring.quartz.properties.org.quartz.jobStore.driverDelegateClass=org.quartz.impl.jdbcjobstore.StdJDBCDelegate"
+    "spring.quartz.properties.org.quartz.jobStore.driverDelegateClass=org.quartz.impl.jdbcjobstore.PostgreSQLDelegate"
 })
 class QuartzJdbcSchedulerTest {
 

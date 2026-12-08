@@ -69,18 +69,21 @@ order by r1_0.round_number, f1_0.scheduled_time
 
 ## 5. Numbers
 
-Measured on 2026-11-19 with the test above (H2 in PostgreSQL mode, in memory, 36 matches / 12 teams / 6 rounds;
-time is the median of 25 runs after 5 warm-up runs):
+Measured on 2026-12-08 with the test above, on a real PostgreSQL 17 container (Testcontainers, on the same machine,
+so the round trips go through the local network stack), 36 matches / 12 teams / 6 rounds; time is the median of 25 runs
+after 5 warm-up runs, from a single execution of the suite. An earlier measurement on H2 in memory (2026-11-19) gave
+the same 19 and 1 statements and 18 ms and 6 ms:
 
 | | SQL statements | Median time |
 |---|---:|---:|
-| Before (lazy loading) | **19** (1 + 12 teams + 6 rounds) | 18 ms |
+| Before (lazy loading) | **19** (1 + 12 teams + 6 rounds) | 31 ms |
 | After (`JOIN FETCH`) | **1** | 6 ms |
-| Improvement | 19x fewer statements | about 3x faster |
+| Improvement | 19x fewer statements | about 5x faster |
 
-The statement count is exact and does not depend on the machine. The time is indicative: on H2 in memory a
-round trip costs almost nothing. With a network database (PostgreSQL on Neon) every extra statement is a network
-round trip, so the gap grows with the latency; that effect was not measured here.
+The statement count is exact and does not depend on the machine. The time is indicative: the database is local, so
+each round trip is cheap (on H2 in memory it was almost free, which is why the gap was smaller there). With a remote
+database (PostgreSQL on Neon) every extra statement is a network round trip, so the gap grows with the latency; that
+effect was not measured here.
 
 The count grows with the number of **distinct** teams and rounds a season has (the persistence context
 de-duplicates repeated proxies), so it is `1 + teams + rounds`, not `1 + matches`. The fixed version stays at 1.

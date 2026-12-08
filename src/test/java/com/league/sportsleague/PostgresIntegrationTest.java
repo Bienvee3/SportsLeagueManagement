@@ -6,13 +6,11 @@ import com.league.sportsleague.application.service.FixtureService;
 import com.league.sportsleague.application.service.SeasonService;
 import com.league.sportsleague.domain.StandingsEntry;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -27,15 +25,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Testcontainers. Hibernate runs in {@code validate} mode, so a context that loads proves the entities match
  * the schema the Flyway migrations built on the real engine; the other tests exercise the services on it.
  *
- * <p>Excluded from the default Surefire run ({@code mvnw test}).
- * Run explicitly with: {@code mvnw verify -Pintegration} (Docker must be running).
+ * <p>Runs with the rest of the suite; Docker must be running (see PostgresContainerInitializer).
  */
-@Tag("integration")
 @org.springframework.security.test.context.support.WithMockUser(roles = "ADMIN")
 @SpringBootTest
-@Import(TestcontainersConfiguration.class)
-// The test application.yml (H2) forces the H2 dialect; on a PostgreSQL container Hibernate must use its own.
-@TestPropertySource(properties = "spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect")
+@ContextConfiguration(initializers = PostgresContainerInitializer.class)
 class PostgresIntegrationTest {
 
     private static final UUID SEASON_ID = UUID.fromString("33333333-3333-3333-3333-333333333333");

@@ -33,9 +33,6 @@
 		<argLine></argLine>
 		<!-- Keep in sync with version managed by spring-boot-starter-parent -->
 		<mockito.agent.version>5.23.0</mockito.agent.version>
-		<!-- Surefire tag selection; the "integration" profile flips both (see the profile at the end) -->
-		<test.groups></test.groups>
-		<test.excludedGroups>integration</test.excludedGroups>
 	</properties>
 
 	<dependencyManagement>
@@ -95,11 +92,6 @@
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>com.h2database</groupId>
-			<artifactId>h2</artifactId>
-			<scope>test</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -174,8 +166,6 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
 					<argLine>@{argLine} -javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.agent.version}/mockito-core-${mockito.agent.version}.jar -XX:+EnableDynamicAgentLoading</argLine>
-					<groups>${test.groups}</groups>
-					<excludedGroups>${test.excludedGroups}</excludedGroups>
 				</configuration>
 			</plugin>
 
@@ -220,23 +210,5 @@
 			</plugin>
 		</plugins>
 	</build>
-
-	<!--
-	  Integration profile: runs only the @Tag("integration") tests (Testcontainers, needs Docker).
-	  The surefire plugin above reads its tag selection from properties, so the profile just flips them;
-	  overriding the plugin configuration in the profile did not work (the exclusion was inherited and
-	  the profile ran 0 tests). JaCoCo is skipped: three tests cannot satisfy the service-layer gate,
-	  which the normal build enforces.
-	-->
-	<profiles>
-		<profile>
-			<id>integration</id>
-			<properties>
-				<test.groups>integration</test.groups>
-				<test.excludedGroups>none</test.excludedGroups>
-				<jacoco.skip>true</jacoco.skip>
-			</properties>
-		</profile>
-	</profiles>
 
 </project>

@@ -31,7 +31,7 @@ This document serves as the **single source of technical and operational truth**
 - **Framework**: Spring Boot 4.1.1
 - **Persistence & ORM**: Spring Data JPA over Hibernate 7.4.5.Final
 - **Database (Development)**: PostgreSQL 17 (via Docker Compose `postgres:17-alpine`)
-- **Database (Testing)**: H2 Database 2.4.240 in-memory (`test` profile, PostgreSQL compatibility mode)
+- **Database (Testing)**: PostgreSQL 17 in a Testcontainers container (one per test run, one database per Spring context; see `PostgresContainerInitializer`). Docker must be running to run the tests.
 - **Database Migrations**: Flyway (`spring.jpa.hibernate.ddl-auto=validate`)
 - **Security**: Spring Security 7 (Form Login, CSRF, BCrypt, 3 distinct roles)
 - **Frontend**: Thymeleaf with layout dialect and Thymeleaf Security 6
@@ -60,7 +60,7 @@ $$\text{Fixture} \longrightarrow \text{MatchEvent} \quad \text{and} \quad \text{
    - JPA entities must never be exposed directly through web controllers or REST endpoints. All external input and output must use dedicated DTOs and `ProblemDetail` (RFC 7807) for error payloads.
 6. **Immutable Database Schema**:
    - `spring.jpa.hibernate.ddl-auto=validate`. Any alteration to tables, columns, indexes, or constraints must be executed through a new versioned Flyway migration script under `src/main/resources/db/migration/` (e.g., `V3__...sql`).
-   - In table `match_events`, the column is named **`match_minute`** (in the Java entity: `private int matchMinute;` with `getMatchMinute()`) to prevent reserved keyword collisions in H2.
+   - In table `match_events`, the column is named **`match_minute`** (in the Java entity: `private int matchMinute;` with `getMatchMinute()`) (a name chosen when the tests ran on H2, where `minute` is reserved; the tests now run on PostgreSQL, but the column keeps its name).
 
 ---
 

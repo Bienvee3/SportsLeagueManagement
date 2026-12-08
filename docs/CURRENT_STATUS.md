@@ -284,3 +284,11 @@ Commits: `5736639`, `f530071` (jobs), `7069cf6`, `906f300` (i18n), `f753184`, `a
 - **Left for the student**: Figma + `docs/prototype.pdf` + WCAG justification (and the link in the README), the 10-minute video, review of `docs/ai-usage.md`, a browser check of the Render deployment, demo credentials for the examiner.
 - **Not pushed**: commits after `0845194` are local until the user authorizes a push.
 
+## 15. Session 2026-12-08 — tests on PostgreSQL (Testcontainers) instead of H2
+Reason: the professor's review ("Prefer Testcontainers over H2 for tests; a column was renamed only for H2 compatibility").
+- All database tests (8 classes plus `PostgresIntegrationTest`) now run on one PostgreSQL 17 container shared by the run, with one database per Spring context (`PostgresContainerInitializer`), so the isolation of the old per-class H2 databases is kept.
+- Removed: the H2 dependency, the H2 settings in `src/test/resources/application.yml`, the `integration` Maven profile and its tag properties, and the separate CI job. `QuartzJdbcSchedulerTest` now uses the production `PostgreSQLDelegate`.
+- **No change under `src/main`** (the column stays `match_minute`; DEC-004 and `AGENTS.md` record that its reason is gone).
+- Docker must be running to run the tests (README, AGENTS.md updated).
+- `mvnw verify` 700/700, 1 min 56 s, JaCoCo gate met. N+1 re-measured on PostgreSQL: 19 statements to 1, median 31 ms to 6 ms (`docs/performance.md`).
+

@@ -18,6 +18,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      # The tests run on a real PostgreSQL 17 container (Testcontainers); GitHub's runners include Docker.
       - name: Build, run the tests and enforce the JaCoCo gate (service layer >= 80 %)
         run: |
           chmod +x mvnw
@@ -28,21 +29,6 @@ jobs:
         with:
           name: jacoco-report
           path: target/site/jacoco
-
-  integration:
-    name: Integration tests (Testcontainers)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-      - name: Run the tests tagged "integration" against a real PostgreSQL container
-        run: |
-          chmod +x mvnw
-          ./mvnw -B verify -Pintegration
 
   docker:
     name: Docker image builds

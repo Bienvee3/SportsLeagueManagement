@@ -40,6 +40,7 @@ This directory centralizes the record of verified technical decisions for the **
 ### DEC-004: Column Name `match_minute` vs. Reserved Keyword `minute`
 - **Context**: `minute` is a reserved SQL keyword in H2 database engines used in test profiles.
 - **Decision**: The database column is explicitly named `match_minute` in migration DDL and mapped to `private int matchMinute;` with getter `getMatchMinute()` in the Java domain model.
+- **Update (2026-12-08)**: the tests no longer use H2; they run on PostgreSQL 17 through Testcontainers (`PostgresContainerInitializer`). The original reason for the name is gone, but the column keeps `match_minute`: renaming a production column only for tidiness is not worth a migration. A future migration could rename it to `minute`, which PostgreSQL accepts.
 
 ### DEC-005: Shared Agent Memory Framework
 - **Context**: Seamless interoperability between OMP (active) and Claude Code (future) without duplicate instructions or divergent operational rules.
