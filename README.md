@@ -192,7 +192,8 @@ never fire the same job twice). Cron expressions and the grace period are in `ap
 
 ### Health check
 
-`GET /actuator/health` is public and returns only `{"status":"UP"}`; no other actuator endpoint is exposed.
+`GET /actuator/health` is public and returns only the status and the names of its health groups
+(`{"groups":["liveness","readiness"],"status":"UP"}`), no component details; no other actuator endpoint is exposed.
 
 ---
 
